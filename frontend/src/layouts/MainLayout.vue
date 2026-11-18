@@ -171,7 +171,6 @@ onBeforeUnmount(() => {
         <span class="sider-brand__mark">A</span>
         <span v-if="!collapsed" class="sider-brand__meta">
           <strong>Astra PM</strong>
-          <em>AI 原生项目管理</em>
         </span>
       </div>
 
@@ -321,12 +320,6 @@ onBeforeUnmount(() => {
   font-weight: 650;
   color: #f8fafc;
   letter-spacing: 0.01em;
-}
-
-.sider-brand__meta em {
-  font-style: normal;
-  font-size: 11px;
-  color: #64748b;
 }
 
 .sider-nav {

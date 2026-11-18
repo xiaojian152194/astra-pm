@@ -80,7 +80,7 @@ async function handleSubmit(): Promise<void> {
       <div class="brand-main">
         <h1 class="brand-slogan">让项目管理<br />长出大脑</h1>
         <p class="brand-desc">
-          AI 原生项目管理系统：需求进来，任务出去。项目、任务、知识库在同一张网上长成。
+          需求进来，任务出去：项目、看板、工时与知识库长在同一张网上。
         </p>
 
         <ul class="brand-points">

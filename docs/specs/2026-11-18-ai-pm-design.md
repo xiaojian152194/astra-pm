@@ -1,4 +1,4 @@
-# Astra PM · 设计文档（AI 原生项目管理系统）
+# Astra PM · 设计文档（项目管理系统）
 
 > 日期：2026-11-18 ｜ 状态：已确认（技术栈 C：Vue3 + Spring Boot 3，Java 17）
 

@@ -1,6 +1,6 @@
 # Astra PM · 前端（Vue 3 + TS + Vite）
 
-AI 原生项目管理系统 Astra PM 的 B/S 前端。
+Astra PM 的 B/S 前端。
 
 ## 技术栈
 
