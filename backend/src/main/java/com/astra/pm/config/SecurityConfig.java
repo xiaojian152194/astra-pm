@@ -35,7 +35,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 // SSE 完成时容器会以 ASYNC 再次派发，必须放行，否则连接被中断
                 .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
-                .requestMatchers("/auth/login", "/auth/register", "/auth/bootstrap").permitAll()
+                .requestMatchers("/auth/login", "/auth/bootstrap").permitAll()
                 .requestMatchers("/kb/health").permitAll()
                 .requestMatchers("/docs/**", "/v3/api-docs/**", "/swagger-ui/**", "/h2-console/**").permitAll()
                 .requestMatchers("/actuator/health").permitAll()

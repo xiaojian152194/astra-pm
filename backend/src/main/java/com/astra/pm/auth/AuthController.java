@@ -21,12 +21,6 @@ public class AuthController {
 
     private final AuthService authService;
 
-    @Operation(summary = "注册并自动创建个人工作区")
-    @PostMapping("/register")
-    public ApiResponse<AuthRes> register(@Valid @RequestBody RegisterReq req) {
-        return ApiResponse.ok(authService.register(req));
-    }
-
     @Operation(summary = "登录")
     @PostMapping("/login")
     public ApiResponse<AuthRes> login(@Valid @RequestBody LoginReq req) {

@@ -103,6 +103,8 @@ docs/     specs/, weknora-api-spec.md, competitive-analysis.md, api.md
 
 AI 工具调用**继承当前用户权限**：工具内部一律走同一套 `MembershipService` 校验，不允许模型越权写数据；只读工具（查询/统计）也不跨工作区。
 
+**账号开通是系统级权限，不随工作区角色走**：`POST /auth/register` 已移除（自助注册关闭），账号的创建/停用/密码重置只能由 `systemAdmin` 通过 `/admin/users` 完成；工作区 OWNER/ADMIN 只能把**已存在的账号**拉进工作区并分配角色。内置管理员由启动引导 `astra.bootstrap.*` 保证存在（默认 `admin@inspur.com`），不随种子数据一起被删除。
+
 ## 6. AI 层设计
 
 ```

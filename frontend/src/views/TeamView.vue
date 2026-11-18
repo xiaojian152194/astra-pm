@@ -243,7 +243,7 @@ async function fetchAll(): Promise<void> {
 
 function openInvite(): void {
   if (!canManage.value) {
-    message.warning('当前角色没有邀请成员的权限')
+    message.warning('当前角色没有添加成员的权限')
     return
   }
   inviteForm.email = ''
@@ -269,7 +269,7 @@ async function submitInvite(): Promise<void> {
       email: inviteForm.email.trim(),
       role: inviteForm.role,
     })
-    message.success(`已邀请「${created.displayName || created.email}」加入工作区`)
+    message.success(`已把「${created.displayName || created.email}」加入工作区`)
     inviteOpen.value = false
     inviteForm.email = ''
     inviteForm.role = 'MEMBER'
@@ -350,7 +350,7 @@ onMounted(() => {
           <ReloadOutlined /> 刷新
         </a-button>
         <a-button type="primary" :disabled="!canManage" @click="openInvite">
-          <UserAddOutlined /> 邀请成员
+          <UserAddOutlined /> 添加成员
         </a-button>
       </a-space>
     </div>
@@ -370,7 +370,7 @@ onMounted(() => {
       show-icon
       class="team-alert"
       title="当前为只读视图"
-      :description="`你的角色是「${currentRoleLabel}」，邀请成员、调整角色与移除成员需要工作区所有者（OWNER）或管理员（ADMIN）权限。如需变更请联系工作区管理员。`"
+      :description="`你的角色是「${currentRoleLabel}」，添加成员、调整角色与移除成员需要工作区所有者（OWNER）或管理员（ADMIN）权限。新账号必须由系统管理员在「用户管理」中创建。`"
     />
 
     <div class="stat-grid">
@@ -419,8 +419,8 @@ onMounted(() => {
 
     <a-modal
       v-model:open="inviteOpen"
-      title="邀请成员"
-      ok-text="发送邀请"
+      title="添加成员"
+      ok-text="添加"
       cancel-text="取消"
       width="480px"
       destroy-on-hidden
@@ -434,7 +434,11 @@ onMounted(() => {
         layout="vertical"
         class="invite-form"
       >
-        <a-form-item label="成员邮箱" name="email" extra="对方需要先注册 Astra PM 账号">
+        <a-form-item
+          label="成员邮箱"
+          name="email"
+          extra="只能添加系统管理员已创建的账号；没有账号请先让管理员在「用户管理」中开通"
+        >
           <a-input
             v-model:value="inviteForm.email"
             placeholder="name@company.com"

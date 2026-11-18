@@ -2,7 +2,7 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import * as authApi from '@/api/auth'
 import { TOKEN_KEY } from '@/api/http'
-import type { AuthRes, LoginPayload, RegisterPayload, UserDto } from '@/types'
+import type { AuthRes, LoginPayload, UserDto } from '@/types'
 import { useWorkspaceStore } from './workspace'
 
 export const useAuthStore = defineStore('auth', () => {
@@ -28,24 +28,11 @@ export const useAuthStore = defineStore('auth', () => {
     useWorkspaceStore().hydrate(res.workspaces)
   }
 
-  /** 账号密码登录 */
+  /** 注册已关闭：账号只能由系统管理员在「用户管理」中创建 */
   async function login(payload: LoginPayload): Promise<AuthRes> {
     submitting.value = true
     try {
       const res = await authApi.login(payload)
-      applySession(res)
-      initialized.value = true
-      return res
-    } finally {
-      submitting.value = false
-    }
-  }
-
-  /** 注册（后端直接返回 token，等同于登录成功） */
-  async function register(payload: RegisterPayload): Promise<AuthRes> {
-    submitting.value = true
-    try {
-      const res = await authApi.register(payload)
       applySession(res)
       initialized.value = true
       return res
@@ -88,7 +75,6 @@ export const useAuthStore = defineStore('auth', () => {
     avatarText,
     avatarColor,
     login,
-    register,
     loadMe,
     updateUser,
     logout,

@@ -133,7 +133,7 @@ public class WorkspaceService {
     public MemberDto invite(Long workspaceId, Long actorId, InviteReq req) {
         membershipService.requireManager(workspaceId, actorId);
         AppUser user = userRepository.findByEmail(req.email().trim().toLowerCase(Locale.ROOT))
-                .orElseThrow(() -> ApiException.notFound("该邮箱尚未注册，请先让对方注册账号"));
+                .orElseThrow(() -> ApiException.notFound("该邮箱还没有账号，请先让系统管理员在「用户管理」中创建"));
         if (membershipRepository.findByWorkspaceIdAndUserId(workspaceId, user.getId()).isPresent()) {
             throw ApiException.conflict("该成员已在工作区中");
         }

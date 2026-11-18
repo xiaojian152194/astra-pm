@@ -84,13 +84,6 @@ export interface LoginPayload {
   password: string
 }
 
-export interface RegisterPayload {
-  email: string
-  password: string
-  displayName: string
-  workspaceName?: string
-}
-
 export interface UpdateProfilePayload {
   displayName?: string
   title?: string

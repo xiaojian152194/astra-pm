@@ -1,21 +1,9 @@
 import http from './http'
-import type {
-  AuthRes,
-  LoginPayload,
-  MeRes,
-  RegisterPayload,
-  UpdateProfilePayload,
-  UserDto,
-} from '@/types'
+import type { AuthRes, LoginPayload, MeRes, UpdateProfilePayload, UserDto } from '@/types'
 
-/** 登录 */
+/** 登录（自助注册已关闭，账号由系统管理员创建） */
 export function login(payload: LoginPayload): Promise<AuthRes> {
   return http.post<AuthRes>('/auth/login', payload)
-}
-
-/** 注册（可选同时创建工作区） */
-export function register(payload: RegisterPayload): Promise<AuthRes> {
-  return http.post<AuthRes>('/auth/register', payload)
 }
 
 /** 当前用户 + 可见工作区 */

@@ -150,7 +150,7 @@ async function main() {
   const loginResp = await (await fetch(`${API}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: 'admin@astra.dev', password: 'admin123' }),
+    body: JSON.stringify({ email: 'admin@inspur.com', password: 'bsp@1&BSP@2' }),
   })).json()
   if (!loginResp?.data?.token) throw new Error('后端登录失败: ' + JSON.stringify(loginResp).slice(0, 200))
   const token = loginResp.data.token
@@ -175,6 +175,7 @@ async function main() {
     ['ai', '/ai', ['AI']],
     ['knowledge', '/knowledge', ['知识库']],
     ['settings', '/settings', ['模型']],
+    ['admin-users', '/admin/users', ['用户管理', '新建账号']],
   ]
 
   let idx = 2

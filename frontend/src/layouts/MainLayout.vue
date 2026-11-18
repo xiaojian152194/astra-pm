@@ -15,6 +15,7 @@ import {
   MenuUnfoldOutlined,
   ProjectOutlined,
   RobotOutlined,
+  SafetyCertificateOutlined,
   SearchOutlined,
   SettingOutlined,
   TeamOutlined,
@@ -68,7 +69,12 @@ const menuItems = computed<MenuProps['items']>(() => [
   {
     type: 'group',
     label: '系统',
-    children: [{ key: '/settings', icon: h(SettingOutlined), label: '设置' }],
+    children: [
+      { key: '/settings', icon: h(SettingOutlined), label: '设置' },
+      ...(auth.user?.systemAdmin
+        ? [{ key: '/admin/users', icon: h(SafetyCertificateOutlined), label: '用户管理' }]
+        : []),
+    ],
   },
 ])
 

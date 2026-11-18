@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message, type Rule } from 'antdv-next'
 import {
@@ -10,7 +10,6 @@ import {
   ProjectOutlined,
   RocketOutlined,
   ThunderboltOutlined,
-  UserOutlined,
 } from '@antdv-next/icons'
 import { useAuthStore } from '@/stores/auth'
 
@@ -18,18 +17,12 @@ const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
 
-type Mode = 'login' | 'register'
-const mode = ref<Mode>('login')
-const activeTab = computed<Mode>(() => mode.value)
-
 const form = reactive({
   email: '',
   password: '',
-  displayName: '',
-  workspaceName: '',
 })
 
-const rules = computed<Record<string, Rule[]>>(() => ({
+const rules: Record<string, Rule[]> = {
   email: [
     { required: true, message: '请输入邮箱', trigger: 'blur' },
     { type: 'email', message: '邮箱格式不正确', trigger: 'blur' },
@@ -38,14 +31,7 @@ const rules = computed<Record<string, Rule[]>>(() => ({
     { required: true, message: '请输入密码', trigger: 'blur' },
     { min: 6, max: 64, message: '密码长度需在 6-64 位之间', trigger: 'blur' },
   ],
-  displayName:
-    mode.value === 'register'
-      ? [
-          { required: true, message: '请输入昵称', trigger: 'blur' },
-          { max: 60, message: '昵称过长', trigger: 'blur' },
-        ]
-      : [],
-}))
+}
 
 const highlights = [
   {
@@ -65,35 +51,10 @@ const highlights = [
   },
 ]
 
-const submitText = computed(() => (mode.value === 'login' ? '登录' : '创建账号'))
-const switchHint = computed(() =>
-  mode.value === 'login' ? '还没有账号？立即注册' : '已有账号？返回登录',
-)
-
-function switchMode(next?: Mode): void {
-  mode.value = next ?? (mode.value === 'login' ? 'register' : 'login')
-}
-
-function fillDemo(): void {
-  mode.value = 'login'
-  form.email = 'admin@astra.dev'
-  form.password = 'admin123'
-}
-
 async function handleSubmit(): Promise<void> {
   try {
-    if (mode.value === 'login') {
-      await auth.login({ email: form.email.trim(), password: form.password })
-      message.success('欢迎回来')
-    } else {
-      await auth.register({
-        email: form.email.trim(),
-        password: form.password,
-        displayName: form.displayName.trim(),
-        workspaceName: form.workspaceName.trim() || undefined,
-      })
-      message.success('账号创建成功，已为你登录')
-    }
+    await auth.login({ email: form.email.trim(), password: form.password })
+    message.success('欢迎回来')
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/dashboard'
     await router.replace(redirect)
   } catch {
@@ -146,33 +107,8 @@ async function handleSubmit(): Promise<void> {
     <section class="form-panel">
       <div class="form-card">
         <div class="form-head">
-          <h2 class="form-title">{{ mode === 'login' ? '登录 Astra PM' : '创建你的账号' }}</h2>
-          <p class="form-subtitle">
-            {{
-              mode === 'login'
-                ? '继续推进你的项目，AI 已经在待命。'
-                : '30 秒完成注册，自动创建一个属于你的工作区。'
-            }}
-          </p>
-        </div>
-
-        <div class="mode-switch" role="tablist">
-          <button
-            type="button"
-            class="mode-switch__item"
-            :class="{ 'mode-switch__item--active': activeTab === 'login' }"
-            @click="switchMode('login')"
-          >
-            登录
-          </button>
-          <button
-            type="button"
-            class="mode-switch__item"
-            :class="{ 'mode-switch__item--active': activeTab === 'register' }"
-            @click="switchMode('register')"
-          >
-            注册
-          </button>
+          <h2 class="form-title">登录 Astra PM</h2>
+          <p class="form-subtitle">继续推进你的项目，AI 已经在待命。</p>
         </div>
 
         <a-form
@@ -182,12 +118,6 @@ async function handleSubmit(): Promise<void> {
           required-mark="optional"
           @finish="handleSubmit"
         >
-          <a-form-item v-if="mode === 'register'" label="昵称" name="displayName">
-            <a-input v-model:value="form.displayName" size="large" placeholder="你希望大家怎么称呼你">
-              <template #prefix><UserOutlined class="field-icon" /></template>
-            </a-input>
-          </a-form-item>
-
           <a-form-item label="邮箱" name="email">
             <a-input
               v-model:value="form.email"
@@ -210,17 +140,6 @@ async function handleSubmit(): Promise<void> {
             </a-input-password>
           </a-form-item>
 
-          <a-form-item
-            v-if="mode === 'register'"
-            label="工作区名称"
-            name="workspaceName"
-            extra="留空则自动创建「我的工作区」"
-          >
-            <a-input v-model:value="form.workspaceName" size="large" placeholder="例如：星图研发中心">
-              <template #prefix><ProjectOutlined class="field-icon" /></template>
-            </a-input>
-          </a-form-item>
-
           <a-button
             type="primary"
             size="large"
@@ -229,21 +148,14 @@ async function handleSubmit(): Promise<void> {
             class="submit-btn"
             :loading="auth.submitting"
           >
-            {{ submitText }}
+            登录
             <ArrowRightOutlined v-if="!auth.submitting" />
           </a-button>
         </a-form>
 
-        <button type="button" class="switch-link" @click="switchMode()">
-          {{ switchHint }}
-        </button>
-
-        <div class="demo-card">
-          <div>
-            <span class="demo-card__label">演示账号</span>
-            <code>admin@astra.dev / admin123</code>
-          </div>
-          <a-button size="small" type="link" @click="fillDemo">一键填充</a-button>
+        <div class="provision-tip">
+          <LockOutlined />
+          <span>系统不开放自助注册，账号由系统管理员开通；忘记密码请联系管理员重置。</span>
         </div>
       </div>
     </section>
@@ -445,37 +357,6 @@ async function handleSubmit(): Promise<void> {
   color: var(--astra-text-muted);
 }
 
-.mode-switch {
-  display: inline-flex;
-  padding: 4px;
-  gap: 2px;
-  border-radius: 10px;
-  background: #f1f3f9;
-  margin-bottom: 22px;
-}
-
-.mode-switch__item {
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  padding: 7px 22px;
-  border-radius: 8px;
-  font-size: 13.5px;
-  font-weight: 550;
-  color: var(--astra-text-secondary);
-  transition: all 0.18s ease;
-}
-
-.mode-switch__item:hover {
-  color: var(--astra-text);
-}
-
-.mode-switch__item--active {
-  background: #fff;
-  color: var(--astra-primary);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
-}
-
 .field-icon {
   color: #b3bdd0;
 }
@@ -487,45 +368,23 @@ async function handleSubmit(): Promise<void> {
   box-shadow: 0 10px 22px -12px rgba(79, 70, 229, 0.9);
 }
 
-.switch-link {
-  display: block;
-  margin: 16px auto 0;
-  border: none;
-  background: none;
-  cursor: pointer;
-  color: var(--astra-primary);
-  font-size: 13px;
-  font-weight: 550;
-  padding: 4px;
-}
-
-.switch-link:hover {
-  text-decoration: underline;
-}
-
-.demo-card {
-  margin-top: 28px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  border: 1px dashed #d9dcec;
+.provision-tip {
+  margin-top: 26px;
+  padding: 11px 14px;
+  border-radius: 10px;
   background: #f8f9fe;
+  border: 1px dashed #d9dcec;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.demo-card__label {
-  display: block;
-  font-size: 12px;
-  color: var(--astra-text-muted);
-  margin-bottom: 2px;
-}
-
-.demo-card code {
+  align-items: flex-start;
+  gap: 8px;
   font-size: 12.5px;
-  color: var(--astra-text-secondary);
-  font-family: 'JetBrains Mono', 'SFMono-Regular', Consolas, monospace;
+  line-height: 1.65;
+  color: var(--astra-text-muted);
+}
+
+.provision-tip :deep(.anticon) {
+  margin-top: 3px;
+  color: #a5b0c6;
 }
 
 :deep(.ant-form-item) {

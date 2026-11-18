@@ -43,6 +43,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -82,10 +83,15 @@ import static com.astra.pm.task.TaskType.TASK;
  */
 @Slf4j
 @Component
+@Order(1)
 @RequiredArgsConstructor
 public class DataSeeder implements ApplicationRunner {
 
-    private static final String DEMO_PASSWORD = "admin123";
+    /** 内置管理员账号（自助注册已关闭，账号只能由管理员创建） */
+    private static final String ADMIN_EMAIL = "admin@inspur.com";
+    private static final String ADMIN_PASSWORD = "bsp@1&BSP@2";
+    /** 其余演示账号的统一初始密码 */
+    private static final String DEMO_PASSWORD = "Inspur@2026";
     private static final ZoneId ZONE = ZoneId.systemDefault();
 
     private static final String[] COMMENTS = {
@@ -154,21 +160,23 @@ public class DataSeeder implements ApplicationRunner {
                 userRepository.count(), projectRepository.count(), taskRepository.count(),
                 commentRepository.count(), worklogRepository.count(), activityRepository.count(),
                 aiConversationRepository.count());
-        log.info("演示账号：admin@astra.dev / pm@astra.dev / dev1@astra.dev / dev2@astra.dev / viewer@astra.dev，密码统一为 {}", DEMO_PASSWORD);
+        log.info("管理员账号：{}（登录后请尽快修改密码）", ADMIN_EMAIL);
+        log.info("演示账号：pm@inspur.com / dev1@inspur.com / dev2@inspur.com / viewer@inspur.com，密码统一为 {}", DEMO_PASSWORD);
     }
 
     // ---------------------------------------------------------------- 用户 / 工作区
 
     private Users seedUsers() {
-        AppUser admin = seedUser("admin@astra.dev", "林远", "平台管理员", "#4F46E5", true);
-        AppUser pm = seedUser("pm@astra.dev", "陈曦", "项目经理", "#0EA5E9", false);
-        AppUser dev1 = seedUser("dev1@astra.dev", "周野", "前端工程师", "#10B981", false);
-        AppUser dev2 = seedUser("dev2@astra.dev", "苏沐", "后端工程师", "#8B5CF6", false);
-        AppUser viewer = seedUser("viewer@astra.dev", "顾清", "产品顾问（只读）", "#F59E0B", false);
+        AppUser admin = seedUser(ADMIN_EMAIL, "林远", "系统管理员", "#4F46E5", true, ADMIN_PASSWORD);
+        AppUser pm = seedUser("pm@inspur.com", "陈曦", "项目经理", "#0EA5E9", false, DEMO_PASSWORD);
+        AppUser dev1 = seedUser("dev1@inspur.com", "周野", "前端工程师", "#10B981", false, DEMO_PASSWORD);
+        AppUser dev2 = seedUser("dev2@inspur.com", "苏沐", "后端工程师", "#8B5CF6", false, DEMO_PASSWORD);
+        AppUser viewer = seedUser("viewer@inspur.com", "顾清", "产品顾问（只读）", "#F59E0B", false, DEMO_PASSWORD);
         return new Users(admin, pm, dev1, dev2, viewer);
     }
 
-    private AppUser seedUser(String email, String displayName, String title, String avatarColor, boolean systemAdmin) {
+    private AppUser seedUser(String email, String displayName, String title, String avatarColor,
+                             boolean systemAdmin, String rawPassword) {
         AppUser existing = userRepository.findByEmail(email).orElse(null);
         if (existing != null) {
             return existing;
@@ -180,7 +188,7 @@ public class DataSeeder implements ApplicationRunner {
         user.setAvatarColor(avatarColor);
         user.setSystemAdmin(systemAdmin);
         user.setEnabled(true);
-        user.setPasswordHash(passwordEncoder.encode(DEMO_PASSWORD));
+        user.setPasswordHash(passwordEncoder.encode(rawPassword));
         return userRepository.save(user);
     }
 

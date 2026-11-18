@@ -12,22 +12,39 @@
 - 枚举一律大写字符串。
 - Controller 只做参数校验与调用 Service；DTO 用 `record`。
 
-## 1. 认证 / 工作区（已实现，不要改）
+## 1. 认证 / 工作区（注册已关闭）
 
-- `POST /auth/register` `{email,password,displayName,workspaceName?}` → `AuthRes{token,expiresIn,user,workspaces}`
-- `POST /auth/login` `{email,password}` → `AuthRes`
+> **不提供自助注册**：`POST /auth/register` 已移除，账号只能由系统管理员通过 `/admin/users` 创建。
+> 登录页仅保留登录表单；管理员账号由启动引导（`astra.bootstrap.*`）保证存在。
+
+- `POST /auth/login` `{email,password}` → `AuthRes{token,expiresIn,user,workspaces}`
 - `GET /auth/me` → `MeRes{user,workspaces}`
 - `PUT /auth/me` `{displayName?,title?,avatarColor?}` → `UserDto`
 - `POST /auth/password` `{oldPassword,newPassword}`
-- `GET /auth/users?keyword=` → `UserDto[]`
+- `GET /auth/users?keyword=` → `UserDto[]`（用于项目成员选择，仅能搜到已开通账号）
 - `GET /workspaces` → `WorkspaceDto[]`
 - `POST /workspaces` `{name,description?}` → `WorkspaceDto`
 - `GET /workspaces/{id}` → `{workspace,members[]}`
 - `PUT /workspaces/{id}` `{name?,description?,color?}`
 - `GET /workspaces/{id}/members` → `MemberDto[]`
-- `POST /workspaces/{id}/members` `{email,role}` → `MemberDto`
+- `POST /workspaces/{id}/members` `{email,role}` → `MemberDto`（**只能添加已有账号**，邮箱不存在返回 404）
 - `PATCH /workspaces/{id}/members/{userId}` `{role}` → `MemberDto`
 - `DELETE /workspaces/{id}/members/{userId}`
+
+## 1.1 用户管理（仅系统管理员）
+
+> 判定：`AppUser.systemAdmin == true`，否则一律 403「只有系统管理员可以管理用户」。
+> 与工作区角色无关——工作区 ADMIN 只能把**已有账号**拉进工作区，不能开账号。
+
+- `GET /admin/users?keyword=&page=&size=` → `PageResponse<AdminUserDto>`
+- `POST /admin/users` `{email,displayName,password?,title?,systemAdmin?,workspaceId?,role?}` → `{user,initialPassword}`
+  - `password` 留空则生成 12 位随机密码，**只在响应里返回一次**
+  - `workspaceId` 非空时顺带加入该工作区（`role` 默认 MEMBER）
+- `PUT /admin/users/{id}` `{displayName?,title?,enabled?,systemAdmin?}` → `AdminUserDto`
+  - 不允许停用自己、不允许取消自己的管理员权限
+- `POST /admin/users/{id}/reset-password` `{password?}` → `{password}`（留空自动生成）
+
+`AdminUserDto{id,email,displayName,title,avatarColor,systemAdmin,enabled,workspaceCount,lastLoginAt,createdAt}`
 
 `UserDto{id,email,displayName,avatarColor,title,systemAdmin}`
 `WorkspaceDto{id,name,slug,description,color,role,ownerId,memberCount,createdAt}`

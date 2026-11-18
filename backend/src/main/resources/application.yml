@@ -35,6 +35,11 @@ spring:
     time-zone: Asia/Shanghai
 
 astra:
+  # 自助注册已关闭，内置管理员是唯一能创建账号的入口
+  bootstrap:
+    admin-email: ${ADMIN_EMAIL:admin@inspur.com}
+    admin-password: "${ADMIN_PASSWORD:bsp@1&BSP@2}"
+    admin-name: ${ADMIN_NAME:系统管理员}
   jwt:
     secret: ${JWT_SECRET:astra-pm-dev-secret-change-me-in-production-0123456789}
     access-ttl-minutes: ${JWT_TTL:720}

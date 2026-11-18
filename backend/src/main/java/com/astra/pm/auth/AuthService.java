@@ -22,34 +22,10 @@ import static com.astra.pm.auth.AuthDtos.*;
 @RequiredArgsConstructor
 public class AuthService {
 
-    private static final String[] PALETTE = {
-            "#4F46E5", "#0EA5E9", "#10B981", "#F59E0B", "#EF4444", "#8B5CF6", "#EC4899", "#14B8A6"
-    };
-
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final WorkspaceService workspaceService;
-
-    @Transactional
-    public AuthRes register(RegisterReq req) {
-        String email = req.email().trim().toLowerCase(Locale.ROOT);
-        if (userRepository.existsByEmail(email)) {
-            throw ApiException.conflict("该邮箱已注册，请直接登录");
-        }
-        AppUser user = new AppUser();
-        user.setEmail(email);
-        user.setDisplayName(req.displayName().trim());
-        user.setPasswordHash(passwordEncoder.encode(req.password()));
-        user.setAvatarColor(PALETTE[Math.abs(email.hashCode()) % PALETTE.length]);
-        user = userRepository.save(user);
-
-        String wsName = (req.workspaceName() == null || req.workspaceName().isBlank())
-                ? user.getDisplayName() + "的工作区" : req.workspaceName().trim();
-        workspaceService.create(wsName, null, user.getId());
-
-        return authRes(user);
-    }
 
     @Transactional
     public AuthRes login(LoginReq req) {
