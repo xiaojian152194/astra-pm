@@ -294,7 +294,60 @@ docker compose up -d --build
 - `mvn -DskipTests package` → `astra-pm-0.1.0.jar`（78 MB），用 `java -jar` 在 8081 端口独立启动成功、health 200、登录成功；
 - `npm run build` → `dist/`（56 个静态文件），资源路径为 `/assets/...`，接口走同源 `/api`。
 
-镜像里的步骤与上述命令完全一致（相同的 `pom.xml`、相同的 `npm run build`、相同的 `nginx.conf` 反代规则）。首次 `docker build` 如果卡在拉基础镜像，配置一下镜像加速即可。
+镜像里的步骤与上述命令完全一致（相同的 `pom.xml`、相同的 `npm run build`、相同的 `nginx-allinone.conf` 反代规则）。另外可以用静态校验脚本检查 Docker 资产是否自洽：
+
+```bash
+python scripts/check-docker.py
+# 校验 compose 能否解析、COPY 源文件是否存在、多阶段引用、端口一致性、缓存挂载是否声明
+```
+
+首次 `docker build` 如果卡在拉基础镜像，配置一下镜像加速即可。
+
+### 6.6 构建太慢怎么办
+
+**为什么慢**（按影响排序）：
+
+1. **基础镜像首次拉取**：`maven:3.9-eclipse-temurin-17`（约 500 MB）+ `eclipse-temurin:17-jre-jammy`（约 280 MB）+ `node:22-alpine`（约 50 MB），合计 800 MB 以上，网络差时这一步就要几分钟。
+2. **容器里第一次拉依赖**：Maven 依赖约 150 MB、npm 依赖约 200 MB，默认从国外源下载。
+3. **老式全量重建**：每次改一行代码都把依赖重下一遍。
+
+**已经做的优化**：用 BuildKit 缓存挂载把依赖层持久化，源码改动不会重下依赖。
+
+```dockerfile
+RUN --mount=type=cache,target=/root/.m2/repository mvn ... dependency:go-offline
+RUN --mount=type=cache,target=/root/.npm npm ci --registry=https://registry.npmmirror.com
+```
+
+- Maven 走阿里云（`backend/maven-settings.xml` 会复制进构建层），npm 走 `npmmirror`
+- `pom.xml` / `package.json` 先单独 COPY，改 `src/` 不会让依赖层失效
+- 根目录 `.dockerignore` 排除了 `node_modules`、`target`、`data`，构建上下文从几百 MB 降到几 MB
+
+**预期耗时**：首次 5~10 分钟（取决于拉镜像速度），之后改代码重建 **40~90 秒**。
+
+**还是慢就按这几点排查**：
+
+```bash
+# 1. 先确认 BuildKit 生效（缓存挂载依赖它）
+docker buildx version
+
+# 2. 预先拉好基础镜像，让 build 的计时更真实
+docker pull node:22-alpine
+docker pull maven:3.9-eclipse-temurin-17
+docker pull eclipse-temurin:17-jre-jammy
+
+# 3. 看卡在哪一层
+docker build --progress=plain -t astra-pm:0.1.0 . 2>&1 | tail -40
+
+# 4. npm 换源（默认已是 npmmirror，内网 Nexus 可覆盖）
+docker build --build-arg NPM_REGISTRY=https://registry.npmmirror.com -t astra-pm:0.1.0 .
+```
+
+**不想等 Docker 的应急做法**：本机已经装好 JDK17/Node 的话，直接跑和镜像里完全等价的两条命令，产物可以手动塞进镜像或直接部署：
+
+```bash
+cd backend && mvn -DskipTests package   # → target/astra-pm-0.1.0.jar
+cd frontend && npm run build            # → dist/
+```
 
 ## 7. 目录结构
 

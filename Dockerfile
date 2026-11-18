@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1.7
 
 # ============================================================================
 # Astra PM 一体化镜像：前端静态资源 + Spring Boot 后端 + nginx，单容器单命令启动
@@ -6,23 +6,32 @@
 #   docker run -d --name astra-pm -p 8080:80 -v astra-data:/app/data \
 #     -e JWT_SECRET=xxx -e LLM_API_KEY=sk-xxx astra-pm:0.1.0
 # 打开 http://localhost:8080
+#
+# 构建加速：依赖缓存挂载 + 国内镜像源，第二次构建通常 30~60s（详见 README 6.6）
 # ============================================================================
 
 # ---------- 1. 构建前端 ----------
 FROM node:22-alpine AS web
+ARG NPM_REGISTRY=https://registry.npmmirror.com
 WORKDIR /web
 COPY frontend/package.json frontend/package-lock.json ./
-RUN npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --registry=$NPM_REGISTRY --no-audit --no-fund \
+ || npm install --registry=$NPM_REGISTRY --no-audit --no-fund
 COPY frontend/ ./
 RUN npm run build
 
 # ---------- 2. 构建后端 ----------
 FROM maven:3.9-eclipse-temurin-17 AS api
 WORKDIR /src
+# 用国内 Maven 镜像，避免容器里从 Central 拉包
+COPY backend/maven-settings.xml /root/.m2/settings.xml
 COPY backend/pom.xml ./
-RUN mvn -B -q dependency:go-offline
+RUN --mount=type=cache,target=/root/.m2/repository \
+    mvn -B -q -DskipTests dependency:go-offline
 COPY backend/src ./src
-RUN mvn -B -q -DskipTests package
+RUN --mount=type=cache,target=/root/.m2/repository \
+    mvn -B -q -DskipTests package
 
 # ---------- 3. 运行时：JRE + nginx ----------
 FROM eclipse-temurin:17-jre-jammy

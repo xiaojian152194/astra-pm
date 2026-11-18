@@ -1,8 +1,11 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1.7
 FROM node:22-alpine AS build
+ARG NPM_REGISTRY=https://registry.npmmirror.com
 WORKDIR /app
 COPY package*.json ./
-RUN npm ci || npm install
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --registry=$NPM_REGISTRY --no-audit --no-fund \
+ || npm install --registry=$NPM_REGISTRY --no-audit --no-fund
 COPY . .
 RUN npm run build
 

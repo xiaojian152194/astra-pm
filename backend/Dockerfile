@@ -1,12 +1,16 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1.7
 # 仅后端镜像（配合 deploy/docker-compose.yml 使用，前端由 nginx 容器托管）
 #   docker build -t astra-pm-backend:0.1.0 backend/
 FROM maven:3.9-eclipse-temurin-17 AS build
 WORKDIR /app
+# 国内 Maven 镜像 + 依赖缓存挂载
+COPY maven-settings.xml /root/.m2/settings.xml
 COPY pom.xml ./
-RUN mvn -B -q dependency:go-offline
+RUN --mount=type=cache,target=/root/.m2/repository \
+    mvn -B -q -DskipTests dependency:go-offline
 COPY src ./src
-RUN mvn -B -q -DskipTests package
+RUN --mount=type=cache,target=/root/.m2/repository \
+    mvn -B -q -DskipTests package
 
 FROM eclipse-temurin:17-jre-jammy
 WORKDIR /app
