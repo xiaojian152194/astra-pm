@@ -1,9 +1,16 @@
 package com.astra.pm.admin;
 
+import com.astra.pm.ai.AiConversation;
+import com.astra.pm.ai.AiConversationRepository;
+import com.astra.pm.ai.AiMessageRepository;
 import com.astra.pm.common.ApiException;
 import com.astra.pm.common.PageResponse;
+import com.astra.pm.notification.NotificationRepository;
+import com.astra.pm.project.ProjectMemberRepository;
+import com.astra.pm.task.TaskRepository;
 import com.astra.pm.user.AppUser;
 import com.astra.pm.user.UserRepository;
+import com.astra.pm.worklog.WorklogRepository;
 import com.astra.pm.workspace.Membership;
 import com.astra.pm.workspace.MembershipRepository;
 import com.astra.pm.workspace.Workspace;
@@ -39,6 +46,12 @@ public class AdminUserService {
     private final UserRepository userRepository;
     private final MembershipRepository membershipRepository;
     private final WorkspaceRepository workspaceRepository;
+    private final ProjectMemberRepository projectMemberRepository;
+    private final NotificationRepository notificationRepository;
+    private final WorklogRepository worklogRepository;
+    private final TaskRepository taskRepository;
+    private final AiConversationRepository aiConversationRepository;
+    private final AiMessageRepository aiMessageRepository;
     private final PasswordEncoder passwordEncoder;
 
     /** 统一入口：校验当前登录人是不是系统管理员 */
@@ -127,6 +140,40 @@ public class AdminUserService {
         target.setPasswordHash(passwordEncoder.encode(password));
         userRepository.save(target);
         return new PasswordRes(password);
+    }
+
+    /**
+     * 彻底删除账号。
+     *
+     * <p>会一并清理：工作区成员关系、项目成员、站内通知、该用户的工时、AI 会话与消息；
+     * 指派给他的任务变为「未指派」；评论与活动流作为历史记录保留（作者显示为空）。</p>
+     *
+     * <p>只是想禁止登录请用 {@link #update} 把 enabled 置 false，不必删除。</p>
+     */
+    @Transactional
+    public void delete(Long actorId, Long userId) {
+        AppUser actor = requireAdmin(actorId);
+        AppUser target = userRepository.findById(userId)
+                .orElseThrow(() -> ApiException.notFound("用户不存在"));
+        if (target.getId().equals(actor.getId())) {
+            throw ApiException.badRequest("不能删除自己的账号");
+        }
+        if (target.isSystemAdmin() && userRepository.countBySystemAdminTrue() <= 1) {
+            throw ApiException.badRequest("系统至少要保留一个管理员账号");
+        }
+
+        membershipRepository.deleteByUserId(userId);
+        projectMemberRepository.deleteByUserId(userId);
+        notificationRepository.deleteByUserId(userId);
+        worklogRepository.deleteByUserId(userId);
+        taskRepository.clearAssignee(userId);
+
+        for (AiConversation conversation : aiConversationRepository.findByUserId(userId)) {
+            aiMessageRepository.deleteByConversationId(conversation.getId());
+            aiConversationRepository.delete(conversation);
+        }
+
+        userRepository.delete(target);
     }
 
     private void joinWorkspace(AppUser user, Long workspaceId, WorkspaceRole role) {

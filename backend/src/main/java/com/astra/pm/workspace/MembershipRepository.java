@@ -15,4 +15,6 @@ public interface MembershipRepository extends JpaRepository<Membership, Long> {
     long countByWorkspaceId(Long workspaceId);
 
     void deleteByWorkspaceIdAndUserId(Long workspaceId, Long userId);
+
+    void deleteByUserId(Long userId);
 }

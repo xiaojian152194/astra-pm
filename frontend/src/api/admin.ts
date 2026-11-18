@@ -31,3 +31,8 @@ export function updateUser(id: number, payload: UpdateUserPayload) {
 export function resetPassword(id: number, password?: string) {
   return http.post<PasswordRes>(`/admin/users/${id}/reset-password`, { password })
 }
+
+/** 删除账号（不可删除自己；系统至少保留一个管理员） */
+export function deleteUser(id: number) {
+  return http.delete<void>(`/admin/users/${id}`)
+}

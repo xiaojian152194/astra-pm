@@ -201,7 +201,32 @@ async function main() {
     })
   }
 
-  // 4. 看板页做一次真实交互：点开第一个任务卡片，看抽屉是否出现
+  // 4. 用户管理页结构探针（表格是否落在 .page > .surface.panel 里、操作列是否含删除）
+  await goto(`${BASE}/admin/users`)
+  const adminProbe = await evaluate(`(() => {
+    const page = document.querySelector('.page');
+    const panel = page && page.querySelector('.surface.panel');
+    const table = panel && panel.querySelector('.ant-table');
+    const cs = panel ? getComputedStyle(panel) : null;
+    const rows = document.querySelectorAll('.ant-table-tbody tr.ant-table-row').length;
+    const links = [...document.querySelectorAll('.row-actions a')].map((a) => a.textContent.trim());
+    return {
+      hasPageWrapper: Boolean(page),
+      hasPanel: Boolean(panel),
+      panelPadding: cs ? cs.padding : null,
+      panelRadius: cs ? cs.borderRadius : null,
+      panelWidth: panel ? Math.round(panel.getBoundingClientRect().width) : 0,
+      tableWidth: table ? Math.round(table.getBoundingClientRect().width) : 0,
+      rows,
+      actions: links.slice(0, 6),
+      hasDelete: links.includes('删除'),
+      headerTitle: (document.querySelector('.page-title') || {}).textContent || '',
+    };
+  })()`)
+  await screenshot('14-admin-probe')
+  record('admin-probe', { ok: adminProbe.hasPanel && adminProbe.rows > 0 && adminProbe.hasDelete, ...adminProbe })
+
+  // 5. 看板页做一次真实交互：点开第一个任务卡片，看抽屉是否出现
   await goto(`${BASE}/projects/${projectId}`)
   const boardStats = await evaluate(`(() => ({
     columns: document.querySelectorAll('.kanban-column, .board-column').length,

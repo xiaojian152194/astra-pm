@@ -4,6 +4,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -51,4 +52,9 @@ public interface TaskRepository extends JpaRepository<Task, Long>, JpaSpecificat
     @Query("select t from Task t where t.projectId = :projectId and t.status <> 'CANCELLED' and t.archived = false " +
             "and t.startDate is not null and t.dueDate is not null")
     List<Task> findGanttTasks(@Param("projectId") Long projectId);
+
+    /** 删除账号时把指派给他的任务置为未指派 */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update Task t set t.assigneeId = null where t.assigneeId = :userId")
+    int clearAssignee(@Param("userId") Long userId);
 }

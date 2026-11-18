@@ -16,4 +16,6 @@ public interface UserRepository extends JpaRepository<AppUser, Long> {
 
     Page<AppUser> findByEmailContainingIgnoreCaseOrDisplayNameContainingIgnoreCase(
             String email, String displayName, Pageable pageable);
+
+    long countBySystemAdminTrue();
 }

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, h, reactive, ref, watch } from 'vue'
-import { message, Modal, type FormInstance, type TableProps } from 'antdv-next'
+import { message, Modal, Tag, type FormInstance, type TableProps } from 'antdv-next'
 import {
   CopyOutlined,
   LockOutlined,
   PlusOutlined,
+  ReloadOutlined,
   SafetyCertificateOutlined,
   SearchOutlined,
   UserOutlined,
@@ -19,12 +20,13 @@ const workspaceStore = useWorkspaceStore()
 
 const isAdmin = computed(() => Boolean(auth.user?.systemAdmin))
 const denied = computed(() => auth.initialized && Boolean(auth.user) && !isAdmin.value)
+const myId = computed(() => auth.user?.id ?? -1)
 
 const loading = ref(false)
 const rows = ref<AdminUserDto[]>([])
 const total = ref(0)
 const page = ref(0)
-const size = ref(20)
+const size = ref(10)
 const keyword = ref('')
 
 async function fetchUsers(): Promise<void> {
@@ -47,9 +49,13 @@ function handleSearch(): void {
   void fetchUsers()
 }
 
+function clearKeyword(): void {
+  if (!keyword.value) handleSearch()
+}
+
 function handleTableChange(pagination: { current?: number; pageSize?: number }): void {
   page.value = Math.max(0, (pagination.current ?? 1) - 1)
-  size.value = pagination.pageSize ?? 20
+  size.value = pagination.pageSize ?? 10
   void fetchUsers()
 }
 
@@ -124,7 +130,8 @@ async function submitForm(): Promise<void> {
   saving.value = true
   try {
     if (editing.value) {
-      await adminApi.updateUser(editing.value.id, {
+      const current = editing.value
+      await adminApi.updateUser(current.id, {
         displayName: form.displayName.trim(),
         title: form.title.trim() || undefined,
         systemAdmin: form.systemAdmin,
@@ -133,7 +140,7 @@ async function submitForm(): Promise<void> {
       message.success('已保存')
       formOpen.value = false
       await fetchUsers()
-      if (editing.value.id === auth.user?.id) await auth.loadMe()
+      if (current.id === auth.user?.id) await auth.loadMe()
       return
     }
     const res = await adminApi.createUser({
@@ -156,7 +163,7 @@ async function submitForm(): Promise<void> {
 }
 
 /* ------------------------------------------------------------------ */
-/* 一次性密码展示                                                        */
+/* 一次性密码                                                           */
 /* ------------------------------------------------------------------ */
 
 const credOpen = ref(false)
@@ -180,11 +187,15 @@ async function copyCredential(): Promise<void> {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* 重置密码 / 删除                                                       */
+/* ------------------------------------------------------------------ */
+
 function resetPassword(record: AdminUserDto): void {
   Modal.confirm({
-    title: '重置密码',
-    content: `将为「${record.displayName}（${record.email}）」生成一个新的随机密码，旧密码立即失效。`,
-    okText: '重置',
+    title: `重置「${record.displayName}」的密码？`,
+    content: '将生成一个新的随机密码，旧密码立即失效。新密码只展示一次。',
+    okText: '重置密码',
     cancelText: '取消',
     onOk: async () => {
       try {
@@ -197,8 +208,41 @@ function resetPassword(record: AdminUserDto): void {
   })
 }
 
+function removeUser(record: AdminUserDto): void {
+  if (record.id === myId.value) {
+    message.warning('不能删除自己的账号')
+    return
+  }
+  Modal.confirm({
+    title: `删除账号「${record.displayName}」？`,
+    width: 480,
+    okText: '确认删除',
+    okType: 'danger',
+    cancelText: '取消',
+    content: h('div', { class: 'del-confirm' }, [
+      h('p', '删除后该账号立即无法登录，同时会清理：'),
+      h('ul', [
+        h('li', '所在工作区的成员关系与项目成员身份'),
+        h('li', '他登记的工时、站内通知与 AI 会话记录'),
+      ]),
+      h('p', '指派给他的任务会变成「未指派」，评论与动态作为历史记录保留。'),
+      h('p', { class: 'del-confirm__warn' }, '此操作不可撤销；如果只是想禁止登录，请改用「停用」。'),
+    ]),
+    onOk: async () => {
+      try {
+        await adminApi.deleteUser(record.id)
+        message.success(`已删除「${record.displayName}」`)
+        if (rows.value.length === 1 && page.value > 0) page.value -= 1
+        await fetchUsers()
+      } catch {
+        // 拦截器已提示
+      }
+    },
+  })
+}
+
 /* ------------------------------------------------------------------ */
-/* 表格                                                                */
+/* 表格                                                                 */
 /* ------------------------------------------------------------------ */
 
 function formatTime(value?: string | null): string {
@@ -214,7 +258,7 @@ const columns = computed<NonNullable<TableProps['columns']>>(() => [
     title: '用户',
     dataIndex: 'displayName',
     key: 'user',
-    width: 280,
+    width: 250,
     render: (_, record) =>
       h('div', { class: 'user-cell' }, [
         h('span', {
@@ -231,25 +275,25 @@ const columns = computed<NonNullable<TableProps['columns']>>(() => [
     title: '职位',
     dataIndex: 'title',
     key: 'title',
-    width: 140,
-    render: (_, record) => record.title || '—',
+    width: 130,
+    render: (_, record) => record.title || h('span', { class: 'muted' }, '—'),
   },
   {
     title: '角色',
     dataIndex: 'systemAdmin',
     key: 'role',
-    width: 120,
+    width: 118,
     render: (_, record) =>
       record.systemAdmin
-        ? h('span', { class: 'tag tag--admin' }, '系统管理员')
-        : h('span', { class: 'tag' }, '普通用户'),
+        ? h(Tag, { color: 'blue', variant: 'filled' }, () => '系统管理员')
+        : h(Tag, { variant: 'filled' }, () => '普通用户'),
   },
   {
     title: '工作区',
     dataIndex: 'workspaceCount',
     key: 'workspaceCount',
     width: 90,
-    render: (_, record) => `${record.workspaceCount} 个`,
+    render: (_, record) => h('span', { class: 'muted' }, `${record.workspaceCount} 个`),
   },
   {
     title: '状态',
@@ -258,38 +302,34 @@ const columns = computed<NonNullable<TableProps['columns']>>(() => [
     width: 90,
     render: (_, record) =>
       record.enabled
-        ? h('span', { class: 'tag tag--ok' }, '启用')
-        : h('span', { class: 'tag tag--off' }, '已停用'),
+        ? h(Tag, { color: 'success', variant: 'filled' }, () => '启用')
+        : h(Tag, { color: 'default', variant: 'filled' }, () => '已停用'),
   },
   {
     title: '最后登录',
     dataIndex: 'lastLoginAt',
     key: 'lastLoginAt',
-    width: 160,
-    render: (_, record) => formatTime(record.lastLoginAt),
-  },
-  {
-    title: '创建时间',
-    dataIndex: 'createdAt',
-    key: 'createdAt',
-    width: 160,
-    render: (_, record) => formatTime(record.createdAt),
+    width: 150,
+    render: (_, record) => h('span', { class: 'muted' }, formatTime(record.lastLoginAt)),
   },
   {
     title: '操作',
     key: 'action',
-    width: 170,
+    width: 190,
     fixed: 'right',
     render: (_, record) =>
       h('div', { class: 'row-actions' }, [
         h('a', { onClick: () => openEdit(record as AdminUserDto) }, '编辑'),
-        h('a', { class: 'row-actions__danger', onClick: () => resetPassword(record as AdminUserDto) }, '重置密码'),
+        h('a', { onClick: () => resetPassword(record as AdminUserDto) }, '重置密码'),
+        h('a', {
+          class: 'row-actions__danger',
+          onClick: () => removeUser(record as AdminUserDto),
+        }, '删除'),
       ]),
   },
 ])
 
-// auth.user 由 MainLayout 异步加载，第一次进入时可能还是 null，
-// 所以等 isAdmin 变为 true 再拉数据（立即执行一次以覆盖已登录场景）
+// auth.user 由 MainLayout 异步加载，第一次进入时可能还是 null，等 isAdmin 变 true 再拉数据
 watch(
   isAdmin,
   (value) => {
@@ -300,12 +340,12 @@ watch(
 </script>
 
 <template>
-  <div class="admin-page">
+  <div class="page">
     <a-result
       v-if="denied"
       status="403"
       title="只有系统管理员可以管理用户"
-      sub-title="当前账号没有用户管理权限。账号的创建、停用与密码重置均由系统管理员统一处理。"
+      sub-title="当前账号没有用户管理权限。账号的创建、停用、删除与密码重置均由系统管理员统一处理。"
     >
       <template #extra>
         <a-button type="primary" @click="$router.push('/dashboard')">回到工作台</a-button>
@@ -313,61 +353,71 @@ watch(
     </a-result>
 
     <template v-else>
-      <header class="page-head">
+      <div class="page-header">
         <div>
-          <h2 class="page-title">
-            <SafetyCertificateOutlined />
-            用户管理
-          </h2>
-          <p class="page-sub">
-            系统已关闭自助注册：所有账号都在这里创建，创建后可加入工作区并分配角色。
+          <h1 class="page-title">用户管理</h1>
+          <p class="page-subtitle">
+            {{ workspaceStore.currentName || '全部工作区' }} · 共 {{ total }} 个账号
+            <template v-if="auth.user">· 当前管理员：{{ auth.user.displayName }}</template>
           </p>
         </div>
-        <a-button type="primary" @click="openCreate">
-          <PlusOutlined /> 新建账号
-        </a-button>
-      </header>
-
-      <div class="toolbar">
-        <a-input
-          v-model:value="keyword"
-          class="toolbar__search"
-          placeholder="搜索邮箱或姓名"
-          allow-clear
-          @press-enter="handleSearch"
-          @change="() => { if (!keyword) handleSearch() }"
-        >
-          <template #prefix><SearchOutlined /></template>
-        </a-input>
-        <a-button @click="handleSearch">搜索</a-button>
-        <span class="toolbar__count">共 {{ total }} 个账号</span>
+        <a-space>
+          <a-input
+            v-model:value="keyword"
+            class="search-box"
+            placeholder="搜索邮箱或姓名"
+            allow-clear
+            @press-enter="handleSearch"
+            @change="clearKeyword"
+          >
+            <template #prefix><SearchOutlined /></template>
+          </a-input>
+          <a-button :loading="loading" @click="fetchUsers">
+            <ReloadOutlined /> 刷新
+          </a-button>
+          <a-button type="primary" @click="openCreate">
+            <PlusOutlined /> 新建账号
+          </a-button>
+        </a-space>
       </div>
 
-      <a-table
-        :columns="columns"
-        :data-source="rows"
-        :loading="loading"
-        row-key="id"
-        size="middle"
-        :scroll="{ x: 1080 }"
-        :pagination="{
-          current: page + 1,
-          pageSize: size,
-          total,
-          showSizeChanger: true,
-          pageSizeOptions: ['10', '20', '50'],
-          showTotal: (t: number) => `共 ${t} 条`,
-        }"
-        @change="handleTableChange"
-      />
-
       <a-alert
-        class="tip"
+        class="notice"
         type="info"
         show-icon
-        title="账号安全"
-        description="初始密码只展示一次，请通过安全渠道转交本人；对方登录后可在右上角修改密码。系统管理员账号数量建议不超过 2 个。"
+        title="账号只能由系统管理员创建"
+        description="系统已关闭自助注册。新建账号后可分配工作区角色；初始密码只展示一次，请通过安全渠道转交本人。"
       />
+
+      <div class="surface panel">
+        <div class="panel__head">
+          <div>
+            <h2 class="section-title">账号列表</h2>
+            <p class="panel__sub">停用后立即无法登录；删除会清理成员关系与工时，指派任务变为未指派</p>
+          </div>
+          <a-tag variant="filled" color="#EEF2FF" class="panel__tag">
+            <SafetyCertificateOutlined /> 管理员专属
+          </a-tag>
+        </div>
+
+        <a-table
+          :columns="columns"
+          :data-source="rows"
+          :loading="loading"
+          row-key="id"
+          size="middle"
+          :scroll="{ x: 1020 }"
+          :pagination="{
+            current: page + 1,
+            pageSize: size,
+            total,
+            showSizeChanger: true,
+            pageSizeOptions: ['10', '20', '50'],
+            showTotal: (t: number) => `共 ${t} 条`,
+          }"
+          @change="handleTableChange"
+        />
+      </div>
     </template>
 
     <!-- 新建 / 编辑 -->
@@ -408,7 +458,11 @@ watch(
             name="password"
             extra="留空则自动生成 12 位随机密码，创建后展示一次"
           >
-            <a-input-password v-model:value="form.password" placeholder="留空自动生成" autocomplete="new-password">
+            <a-input-password
+              v-model:value="form.password"
+              placeholder="留空自动生成"
+              autocomplete="new-password"
+            >
               <template #prefix><LockOutlined /></template>
             </a-input-password>
           </a-form-item>
@@ -429,7 +483,7 @@ watch(
         <div class="switch-row">
           <div>
             <strong>系统管理员</strong>
-            <em>可创建账号、停用用户、重置密码，并访问全部工作区配置</em>
+            <em>可创建/删除账号、停用用户、重置密码，并访问全部工作区配置</em>
           </div>
           <a-switch v-model:checked="form.systemAdmin" />
         </div>
@@ -461,53 +515,38 @@ watch(
 </template>
 
 <style scoped>
-.admin-page {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+.search-box {
+  width: 220px;
 }
 
-.page-head {
+.notice {
+  margin-bottom: 16px;
+  border-radius: 10px;
+}
+
+.panel {
+  padding: 20px;
+}
+
+.panel__head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
+  margin-bottom: 14px;
 }
 
-.page-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 6px;
-  font-size: 20px;
-  font-weight: 650;
-  color: var(--astra-text);
-}
-
-.page-sub {
-  margin: 0;
-  font-size: 13px;
-  color: var(--astra-text-muted);
-}
-
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
-  background: #fff;
-  border: 1px solid #ebedf5;
-  border-radius: 12px;
-}
-
-.toolbar__search {
-  max-width: 300px;
-}
-
-.toolbar__count {
-  margin-left: auto;
+.panel__sub {
+  margin: 4px 0 0;
   font-size: 12.5px;
   color: var(--astra-text-muted);
+}
+
+.panel__tag {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .user-cell {
@@ -517,9 +556,9 @@ watch(
 }
 
 .user-cell__avatar {
-  width: 30px;
-  height: 30px;
-  flex: 0 0 30px;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
   border-radius: 9px;
   display: inline-flex;
   align-items: center;
@@ -533,6 +572,7 @@ watch(
   display: flex;
   flex-direction: column;
   line-height: 1.35;
+  min-width: 0;
 }
 
 .user-cell__meta strong {
@@ -544,35 +584,20 @@ watch(
   font-style: normal;
   font-size: 12px;
   color: var(--astra-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.tag {
-  display: inline-block;
-  padding: 1px 8px;
-  border-radius: 6px;
-  font-size: 12px;
-  background: #f1f3f9;
-  color: var(--astra-text-secondary);
-}
-
-.tag--admin {
-  background: #eef2ff;
-  color: #4338ca;
-}
-
-.tag--ok {
-  background: #ecfdf5;
-  color: #047857;
-}
-
-.tag--off {
-  background: #fef2f2;
-  color: #b91c1c;
+.muted {
+  color: var(--astra-text-muted);
+  font-size: 12.5px;
 }
 
 .row-actions {
   display: flex;
-  gap: 12px;
+  align-items: center;
+  gap: 14px;
 }
 
 .row-actions a {
@@ -581,7 +606,7 @@ watch(
 }
 
 .row-actions__danger {
-  color: #b91c1c !important;
+  color: var(--astra-danger) !important;
 }
 
 .form-grid {
@@ -596,7 +621,7 @@ watch(
   justify-content: space-between;
   gap: 16px;
   padding: 10px 0;
-  border-top: 1px dashed #eceef6;
+  border-top: 1px dashed var(--astra-border);
 }
 
 .switch-row strong {
@@ -611,11 +636,6 @@ watch(
   font-size: 12px;
   color: var(--astra-text-muted);
   margin-top: 2px;
-}
-
-.tip {
-  margin-top: 4px;
-  border-radius: 12px;
 }
 
 .cred-tip {
@@ -643,5 +663,24 @@ watch(
 
 .cred-ok {
   margin-top: 16px;
+}
+
+:deep(.del-confirm p) {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+:deep(.del-confirm ul) {
+  margin: 0 0 10px;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--astra-text-secondary);
+}
+
+:deep(.del-confirm__warn) {
+  color: #b91c1c;
+  font-size: 12.5px;
 }
 </style>

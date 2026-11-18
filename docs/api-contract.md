@@ -43,6 +43,10 @@
 - `PUT /admin/users/{id}` `{displayName?,title?,enabled?,systemAdmin?}` → `AdminUserDto`
   - 不允许停用自己、不允许取消自己的管理员权限
 - `POST /admin/users/{id}/reset-password` `{password?}` → `{password}`（留空自动生成）
+- `DELETE /admin/users/{id}` → `void`
+  - 不可删除自己；系统至少保留一个管理员（否则 400）
+  - 级联清理：工作区成员关系、项目成员、站内通知、该用户工时、AI 会话与消息
+  - 指派给他的任务 `assigneeId` 置空（变「未指派」）；评论与活动流保留作历史，作者显示为空
 
 `AdminUserDto{id,email,displayName,title,avatarColor,systemAdmin,enabled,workspaceCount,lastLoginAt,createdAt}`
 

@@ -47,4 +47,11 @@ public class AdminUserController {
         ResetPasswordReq body = req == null ? new ResetPasswordReq(null) : req;
         return ApiResponse.ok(adminUserService.resetPassword(AuthContext.userId(), id, body));
     }
+
+    @Operation(summary = "删除账号（不可删除自己；系统至少保留一个管理员）")
+    @DeleteMapping("/{id}")
+    public ApiResponse<Void> delete(@PathVariable Long id) {
+        adminUserService.delete(AuthContext.userId(), id);
+        return ApiResponse.ok();
+    }
 }

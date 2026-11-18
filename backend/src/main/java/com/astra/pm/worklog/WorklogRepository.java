@@ -30,4 +30,6 @@ public interface WorklogRepository extends JpaRepository<Worklog, Long> {
                                   @Param("from") LocalDate from, @Param("to") LocalDate to);
 
     void deleteByTaskId(Long taskId);
+
+    void deleteByUserId(Long userId);
 }

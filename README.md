@@ -44,7 +44,7 @@ Astra PM 把三者合成一条链路：
 - 项目级绑定，API Key 只在服务端
 
 **平台**
-- **用户管理（仅系统管理员）**：账号创建、启停用、重置密码、授予管理员；**自助注册已关闭**，所有账号统一由管理员开通
+- **用户管理（仅系统管理员）**：账号创建、启停用、重置密码、**删除账号**（级联清理成员关系与工时，指派任务转为未指派）、授予管理员；**自助注册已关闭**，所有账号统一由管理员开通
 - 附件：本地磁盘 / MinIO 双后端
 - 配置热更新（模型、知识库、Webhook），密钥只回掩码
 - OpenAPI 文档、Docker Compose 一键部署、演示种子数据
@@ -262,8 +262,8 @@ PM/
 | 后端编译 | `mvn -B -DskipTests compile` | BUILD SUCCESS |
 | 前端构建 | `npm run build`（含 `vue-tsc`） | ✓ built，0 type error |
 | 接口冒烟 | 登录 → 建项目 → 建任务 → 看板拖拽 → 评论 → 记工时 → 仪表盘 → 附件 → AI SSE | 全部 `code=0`，任务编号 `MOB-14` 正常递增 |
-| 账号体系 | 注册接口 → 401；管理员建号 → 新号可登录；非管理员访问 `/admin/users` → 403；停用后登录 → 403；添加未开通账号 → 404 带中文提示 | 全部符合预期 |
-| 页面 E2E | `node scripts/e2e-smoke.mjs`（Chrome headless + CDP，12 个页面 + 抽屉交互） | **14/14 通过**，0 console error、0 页面异常、无横向溢出 |
+| 账号体系 | 注册接口 → 401；管理员建号 → 新号可登录；非管理员访问 `/admin/users` → 403；停用后登录 → 403；添加未开通账号 → 404 带中文提示；删除账号 → 任务变未指派、账号从列表消失；删除自己 → 400 | 全部符合预期 |
+| 页面 E2E | `node scripts/e2e-smoke.mjs`（Chrome headless + CDP，12 个页面 + 抽屉交互 + 用户管理结构探针） | **15/15 通过**，0 console error、0 页面异常、无横向溢出 |
 | AI 链路 | `node scripts/mock-llm.mjs` 假模型 + `POST /ai/chat` | `tool(running) → tool(done) → delta × N → usage → done` 事件齐全 |
 | 知识库降级 | 未部署实例时访问 | `/kb/health` 返回 `connected=false` + 中文原因，前端整页空态 + 「去设置」 |
 
