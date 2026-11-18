@@ -1,5 +1,6 @@
 package com.astra.pm.config;
 
+import jakarta.servlet.DispatcherType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -32,6 +33,8 @@ public class SecurityConfig {
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .headers(h -> h.frameOptions(f -> f.sameOrigin()))
             .authorizeHttpRequests(auth -> auth
+                // SSE 完成时容器会以 ASYNC 再次派发，必须放行，否则连接被中断
+                .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                 .requestMatchers("/auth/login", "/auth/register", "/auth/bootstrap").permitAll()
                 .requestMatchers("/kb/health").permitAll()
                 .requestMatchers("/docs/**", "/v3/api-docs/**", "/swagger-ui/**", "/h2-console/**").permitAll()

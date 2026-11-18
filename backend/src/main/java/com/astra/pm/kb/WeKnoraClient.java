@@ -128,7 +128,11 @@ public class WeKnoraClient {
                     ok ? "已连接 WeKnora" : "WeKnora 健康检查返回异常：" + abbreviate(response.body()),
                     baseUrl, ms);
         } catch (IOException e) {
-            return new Health(false, "无法连接 WeKnora：" + e.getMessage(), baseUrl, elapsedMs(start));
+            String detail = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            if (detail.contains("Connection refused") || detail.contains("ConnectException")) {
+                detail = "连接被拒绝，请确认 WeKnora 已启动且端口正确";
+            }
+            return new Health(false, "无法连接 WeKnora（" + baseUrl + "）：" + detail, baseUrl, elapsedMs(start));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return new Health(false, "WeKnora 健康检查被中断", baseUrl, elapsedMs(start));
