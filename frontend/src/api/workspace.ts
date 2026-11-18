@@ -22,6 +22,14 @@ export function getWorkspace(id: number): Promise<WorkspaceDetail> {
   return http.get<WorkspaceDetail>(`/workspaces/${id}`)
 }
 
+/** 修改工作区信息（名称 / 描述 / 颜色），需要 OWNER 或 ADMIN */
+export function updateWorkspace(
+  id: number,
+  payload: { name?: string; description?: string; color?: string },
+): Promise<WorkspaceDto> {
+  return http.put<WorkspaceDto>(`/workspaces/${id}`, payload)
+}
+
 /** 工作区成员 */
 export function listMembers(id: number): Promise<MemberDto[]> {
   return http.get<MemberDto[]>(`/workspaces/${id}/members`)

@@ -13,6 +13,7 @@ import {
   CrownOutlined,
   ReloadOutlined,
   SafetyOutlined,
+  SettingOutlined,
   TeamOutlined,
   UserAddOutlined,
   UsergroupAddOutlined,
@@ -31,6 +32,49 @@ const inviting = ref(false)
 const updatingId = ref<number | null>(null)
 const removingId = ref<number | null>(null)
 const formRef = ref<FormInstance>()
+
+/* 工作区设置（改名 / 描述 / 主题色） */
+const wsOpen = ref(false)
+const wsSaving = ref(false)
+const wsColors = ['#4F46E5', '#0EA5E9', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899', '#14B8A6']
+const wsForm = reactive({
+  name: '',
+  description: '',
+  color: '#4F46E5',
+})
+
+function openWorkspaceSettings(): void {
+  const current = workspaceStore.current
+  if (!canManage.value || !current) {
+    message.warning('需要工作区所有者或管理员权限')
+    return
+  }
+  wsForm.name = current.name
+  wsForm.description = current.description ?? ''
+  wsForm.color = current.color || '#4F46E5'
+  wsOpen.value = true
+}
+
+async function submitWorkspace(): Promise<void> {
+  if (!wsForm.name.trim()) {
+    message.warning('工作区名称不能为空')
+    return
+  }
+  wsSaving.value = true
+  try {
+    await workspaceStore.updateInfo({
+      name: wsForm.name.trim(),
+      description: wsForm.description.trim(),
+      color: wsForm.color,
+    })
+    message.success('工作区信息已更新')
+    wsOpen.value = false
+  } catch {
+    // 拦截器已提示
+  } finally {
+    wsSaving.value = false
+  }
+}
 
 const inviteForm = reactive({
   email: '',
@@ -346,6 +390,9 @@ onMounted(() => {
         </p>
       </div>
       <a-space>
+        <a-button :disabled="!canManage" @click="openWorkspaceSettings">
+          <SettingOutlined /> 工作区设置
+        </a-button>
         <a-button :loading="loading" @click="fetchAll">
           <ReloadOutlined /> 刷新
         </a-button>
@@ -463,10 +510,77 @@ onMounted(() => {
         </div>
       </div>
     </a-modal>
+
+    <!-- 工作区设置 -->
+    <a-modal
+      v-model:open="wsOpen"
+      title="工作区设置"
+      ok-text="保存"
+      cancel-text="取消"
+      width="480px"
+      destroy-on-hidden
+      :confirm-loading="wsSaving"
+      @ok="submitWorkspace"
+    >
+      <a-form :model="wsForm" layout="vertical">
+        <a-form-item label="工作区名称" required extra="显示在左侧栏顶部与所有成员的工作区切换菜单里">
+          <a-input v-model:value="wsForm.name" placeholder="例如：浪潮云研发中心" :maxlength="60" show-count />
+        </a-form-item>
+
+        <a-form-item label="简介">
+          <a-textarea
+            v-model:value="wsForm.description"
+            placeholder="一句话说明这个工作区做什么（可选）"
+            :rows="3"
+            :maxlength="200"
+            show-count
+          />
+        </a-form-item>
+
+        <a-form-item label="主题色">
+          <div class="ws-colors">
+            <button
+              v-for="c in wsColors"
+              :key="c"
+              type="button"
+              class="ws-colors__dot"
+              :class="{ 'ws-colors__dot--active': wsForm.color === c }"
+              :style="{ background: c }"
+              @click="wsForm.color = c"
+            />
+          </div>
+        </a-form-item>
+      </a-form>
+    </a-modal>
   </div>
 </template>
 
 <style scoped>
+.ws-colors {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ws-colors__dot {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ws-colors__dot:hover {
+  transform: translateY(-1px);
+}
+
+.ws-colors__dot--active {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px var(--astra-primary);
+}
+
 .team-alert {
   margin-bottom: var(--astra-gap);
   border-radius: var(--astra-radius);

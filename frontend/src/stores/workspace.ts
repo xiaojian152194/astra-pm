@@ -79,6 +79,19 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     return created
   }
 
+  /** 修改当前工作区信息（名称/描述/颜色），并同步到本地列表 */
+  async function updateInfo(payload: {
+    name?: string
+    description?: string
+    color?: string
+  }): Promise<WorkspaceDto> {
+    if (!currentId.value) throw new Error('未选择工作区')
+    const updated = await workspaceApi.updateWorkspace(currentId.value, payload)
+    const index = workspaces.value.findIndex((item) => item.id === updated.id)
+    if (index >= 0) workspaces.value[index] = updated
+    return updated
+  }
+
   function reset(): void {
     workspaces.value = []
     members.value = []
@@ -102,6 +115,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     fetchMembers,
     switchTo,
     create,
+    updateInfo,
     reset,
   }
 })
