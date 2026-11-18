@@ -185,21 +185,23 @@ onBeforeUnmount(() => {
           @click="handleMenuClick"
         />
       </div>
-
-      <div class="sider-footer">
-        <a-tooltip :title="collapsed ? '展开导航' : '收起导航'" placement="right">
-          <button type="button" class="sider-collapse" @click="collapsed = !collapsed">
-            <MenuUnfoldOutlined v-if="collapsed" />
-            <MenuFoldOutlined v-else />
-            <span v-if="!collapsed">收起</span>
-          </button>
-        </a-tooltip>
-      </div>
     </a-layout-sider>
 
     <a-layout class="app-main">
       <a-layout-header class="app-header">
         <div class="header-left">
+          <a-tooltip :title="collapsed ? '展开导航' : '收起导航'" placement="bottomLeft">
+            <button
+              type="button"
+              class="header-collapse"
+              :aria-label="collapsed ? '展开导航' : '收起导航'"
+              @click="collapsed = !collapsed"
+            >
+              <MenuUnfoldOutlined v-if="collapsed" />
+              <MenuFoldOutlined v-else />
+            </button>
+          </a-tooltip>
+
           <div class="header-heading">
             <h1 class="header-heading__title">{{ pageTitle }}</h1>
             <span class="header-heading__sub">{{ workspaceName }}</span>
@@ -328,35 +330,6 @@ onBeforeUnmount(() => {
   padding: 10px 0;
 }
 
-.sider-footer {
-  flex: 0 0 56px;
-  display: flex;
-  align-items: center;
-  padding: 0 14px;
-  border-top: 1px solid rgba(148, 163, 184, 0.12);
-}
-
-.sider-collapse {
-  width: 100%;
-  height: 34px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border: none;
-  border-radius: 8px;
-  cursor: pointer;
-  background: rgba(148, 163, 184, 0.08);
-  color: #94a3b8;
-  font-size: 12.5px;
-  transition: background 0.18s ease, color 0.18s ease;
-}
-
-.sider-collapse:hover {
-  background: rgba(148, 163, 184, 0.16);
-  color: #e2e8f0;
-}
-
 /* 菜单深色定制 */
 :deep(.app-menu.ant-menu) {
   background: transparent;
@@ -421,6 +394,35 @@ onBeforeUnmount(() => {
   position: sticky;
   top: 0;
   z-index: 20;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.header-collapse {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--astra-border);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--astra-text-secondary);
+  font-size: 15px;
+  cursor: pointer;
+  transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+}
+
+.header-collapse:hover {
+  color: var(--astra-primary);
+  border-color: #c7cdf0;
+  background: var(--astra-primary-soft);
 }
 
 .header-heading {

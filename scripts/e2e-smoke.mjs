@@ -210,6 +210,11 @@ async function main() {
     const cs = panel ? getComputedStyle(panel) : null;
     const rows = document.querySelectorAll('.ant-table-tbody tr.ant-table-row').length;
     const links = [...document.querySelectorAll('.row-actions a')].map((a) => a.textContent.trim());
+    const firstRowLinks = [...(document.querySelectorAll('.row-actions')[0]?.querySelectorAll('a') || [])]
+      .map((a) => a.getBoundingClientRect());
+    const gaps = firstRowLinks.slice(1).map((r, i) => Math.round(r.left - firstRowLinks[i].right));
+    const collapseBtn = document.querySelector('.header-collapse');
+    const heading = document.querySelector('.header-heading');
     return {
       hasPageWrapper: Boolean(page),
       hasPanel: Boolean(panel),
@@ -220,11 +225,32 @@ async function main() {
       rows,
       actions: links.slice(0, 6),
       hasDelete: links.includes('删除'),
+      actionGaps: gaps,
       headerTitle: (document.querySelector('.page-title') || {}).textContent || '',
+      collapseInHeader: Boolean(collapseBtn && heading && collapseBtn.closest('.app-header')),
+      collapseBeforeTitle: Boolean(collapseBtn && heading && collapseBtn.getBoundingClientRect().right <= heading.getBoundingClientRect().left),
     };
   })()`)
   await screenshot('14-admin-probe')
   record('admin-probe', { ok: adminProbe.hasPanel && adminProbe.rows > 0 && adminProbe.hasDelete, ...adminProbe })
+
+  // 4.1 侧栏折叠按钮：点一下应收到 72px，再点应回到 236px
+  const siderWidth = () =>
+    evaluate(`Math.round(document.querySelector('.app-sider').getBoundingClientRect().width)`)
+  const widthExpanded = await siderWidth()
+  await evaluate(`document.querySelector('.header-collapse').click(); true`)
+  await sleep(700)
+  const widthCollapsed = await siderWidth()
+  await screenshot('15-sider-collapsed')
+  await evaluate(`document.querySelector('.header-collapse').click(); true`)
+  await sleep(700)
+  const widthRestored = await siderWidth()
+  record('sider-collapse', {
+    ok: widthCollapsed === 72 && widthRestored === widthExpanded,
+    widthExpanded,
+    widthCollapsed,
+    widthRestored,
+  })
 
   // 5. 看板页做一次真实交互：点开第一个任务卡片，看抽屉是否出现
   await goto(`${BASE}/projects/${projectId}`)

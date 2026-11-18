@@ -315,7 +315,7 @@ const columns = computed<NonNullable<TableProps['columns']>>(() => [
   {
     title: '操作',
     key: 'action',
-    width: 190,
+    width: 208,
     fixed: 'right',
     render: (_, record) =>
       h('div', { class: 'row-actions' }, [
@@ -406,7 +406,7 @@ watch(
           :loading="loading"
           row-key="id"
           size="middle"
-          :scroll="{ x: 1020 }"
+          :scroll="{ x: 1040 }"
           :pagination="{
             current: page + 1,
             pageSize: size,
@@ -549,13 +549,15 @@ watch(
   gap: 4px;
 }
 
-.user-cell {
+/* 表格单元格里的内容是用 h() 渲染的，拿不到 scoped 属性，
+   所以这里必须用 :deep() 从 .panel 往下穿透，否则样式完全不生效 */
+.panel :deep(.user-cell) {
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
-.user-cell__avatar {
+.panel :deep(.user-cell__avatar) {
   width: 32px;
   height: 32px;
   flex: 0 0 32px;
@@ -568,19 +570,19 @@ watch(
   font-weight: 600;
 }
 
-.user-cell__meta {
+.panel :deep(.user-cell__meta) {
   display: flex;
   flex-direction: column;
   line-height: 1.35;
   min-width: 0;
 }
 
-.user-cell__meta strong {
+.panel :deep(.user-cell__meta strong) {
   font-size: 13.5px;
   color: var(--astra-text);
 }
 
-.user-cell__meta em {
+.panel :deep(.user-cell__meta em) {
   font-style: normal;
   font-size: 12px;
   color: var(--astra-text-muted);
@@ -589,23 +591,38 @@ watch(
   white-space: nowrap;
 }
 
-.muted {
+.panel :deep(.muted) {
   color: var(--astra-text-muted);
   font-size: 12.5px;
 }
 
-.row-actions {
+.panel :deep(.row-actions) {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 18px;
 }
 
-.row-actions a {
+.panel :deep(.row-actions a) {
+  position: relative;
   color: var(--astra-primary);
   font-size: 13px;
+  line-height: 20px;
+  white-space: nowrap;
 }
 
-.row-actions__danger {
+/* 操作之间的竖向分隔线，让三个操作各自独立、不粘在一起 */
+.panel :deep(.row-actions a + a::before) {
+  content: '';
+  position: absolute;
+  left: -9px;
+  top: 50%;
+  width: 1px;
+  height: 12px;
+  transform: translateY(-50%);
+  background: var(--astra-border);
+}
+
+.panel :deep(.row-actions__danger) {
   color: var(--astra-danger) !important;
 }
 
