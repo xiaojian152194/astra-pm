@@ -284,9 +284,17 @@ onBeforeUnmount(() => {
   top: 0;
   height: 100vh;
   background: var(--astra-sidebar) !important;
+  overflow: hidden;
+  box-shadow: 1px 0 0 rgba(255, 255, 255, 0.04);
+}
+
+/* a-layout-sider 会把内容包一层 .ant-layout-sider-children，
+   真正的 flex 列布局要落在这层上，否则菜单撑高后整栏超出且没有滚动条 */
+.app-sider :deep(.ant-layout-sider-children) {
   display: flex;
   flex-direction: column;
-  box-shadow: 1px 0 0 rgba(255, 255, 255, 0.04);
+  height: 100%;
+  overflow: hidden;
 }
 
 .sider-brand {
@@ -329,8 +337,11 @@ onBeforeUnmount(() => {
 }
 
 .sider-nav {
-  flex: 1;
+  flex: 1 1 auto;
+  /* flex 子项默认 min-height:auto，会被菜单内容顶开；置 0 才能收缩并出现滚动条 */
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 10px 0;
 }
 

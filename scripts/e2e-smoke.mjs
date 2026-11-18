@@ -270,6 +270,41 @@ async function main() {
     ...wsProbe,
   })
 
+  // 4.3 侧栏在矮视口下不应该溢出，且菜单区能滚动
+  await send('Emulation.setDeviceMetricsOverride', {
+    width: 1680, height: 640, deviceScaleFactor: 1, mobile: false,
+  })
+  await goto(`${BASE}/projects`)
+  const siderProbe = await evaluate(`(() => {
+    const sider = document.querySelector('.app-sider');
+    const nav = document.querySelector('.sider-nav');
+    const kids = sider && sider.querySelector('.ant-layout-sider-children');
+    if (!sider || !nav) return { error: 'no sider' };
+    const before = nav.scrollTop;
+    nav.scrollTop = 400;
+    const after = nav.scrollTop;
+    nav.scrollTop = before;
+    return {
+      innerHeight: window.innerHeight,
+      siderBottom: Math.round(sider.getBoundingClientRect().bottom),
+      siderFits: sider.getBoundingClientRect().bottom <= window.innerHeight + 1,
+      childrenFlex: kids ? getComputedStyle(kids).display : 'none',
+      navClientHeight: nav.clientHeight,
+      navScrollHeight: nav.scrollHeight,
+      scrollable: nav.scrollHeight > nav.clientHeight,
+      scrolledTo: after,
+      menuOverflowHidden: getComputedStyle(nav).overflowY,
+    };
+  })()`)
+  await screenshot('17-sider-short-viewport')
+  record('sider-short-viewport', {
+    ok: siderProbe.siderFits === true,
+    ...siderProbe,
+  })
+  await send('Emulation.setDeviceMetricsOverride', {
+    width: 1680, height: 1050, deviceScaleFactor: 1, mobile: false,
+  })
+
   // 5. 看板页做一次真实交互：点开第一个任务卡片，看抽屉是否出现
   await goto(`${BASE}/projects/${projectId}`)
   const boardStats = await evaluate(`(() => ({
