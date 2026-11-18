@@ -11,11 +11,13 @@ import {
 import dayjs, { type Dayjs } from 'dayjs'
 import ProjectCard from '@/components/ProjectCard.vue'
 import * as projectApi from '@/api/project'
+import { useAuthStore } from '@/stores/auth'
 import { useWorkspaceStore } from '@/stores/workspace'
 import type { CreateProjectPayload, ProjectDto, ProjectStatus } from '@/types'
 
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
 const workspaceStore = useWorkspaceStore()
 
 const projects = ref<ProjectDto[]>([])
@@ -223,6 +225,24 @@ watch(
           :project="item"
           @open="openProject"
         />
+      </div>
+
+      <div v-else-if="!workspaceStore.currentId" class="surface empty-block">
+        <a-empty
+          :description="
+            auth.user?.systemAdmin
+              ? '当前没有工作区，先去「工作区管理」创建一个'
+              : '你还没有被加入工作区，请联系系统管理员'
+          "
+        >
+          <a-button
+            v-if="auth.user?.systemAdmin"
+            type="primary"
+            @click="router.push('/admin/workspaces')"
+          >
+            去创建工作区
+          </a-button>
+        </a-empty>
       </div>
 
       <div v-else-if="isEmpty" class="surface empty-block">

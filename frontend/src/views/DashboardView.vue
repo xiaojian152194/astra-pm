@@ -337,9 +337,19 @@ watch(() => workspaceStore.currentId, load)
     <a-empty
       v-if="!loading && !workspaceStore.currentId"
       class="empty-workspace"
-      description="当前账号还没有可用的工作区，先创建一个工作区再开始协作"
+      :description="
+        auth.user?.systemAdmin
+          ? '还没有工作区。生产环境默认不预置数据，先创建一个工作区再开始协作'
+          : '你还没有被加入任何工作区，请联系系统管理员把你加进工作区'
+      "
     >
-      <a-button type="primary" @click="router.push('/settings')">去创建工作区</a-button>
+      <a-button
+        v-if="auth.user?.systemAdmin"
+        type="primary"
+        @click="router.push('/admin/workspaces')"
+      >
+        去创建工作区
+      </a-button>
     </a-empty>
 
     <a-spin v-else :spinning="loading" description="正在加载工作台数据…">

@@ -1,0 +1,44 @@
+# 一体化镜像：一个容器跑起 nginx + 后端，默认 H2 文件库，零外部依赖
+#   cd deploy && docker compose -f docker-compose.single.yml up -d --build
+# 或不用 compose：
+#   docker build -t astra-pm:0.1.0 .
+#   docker run -d --name astra-pm -p 8080:80 -v astra-data:/app/data astra-pm:0.1.0
+services:
+  astra-pm:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: astra-pm:0.1.0
+    container_name: astra-pm
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    environment:
+      TZ: Asia/Shanghai
+      # 生产配置：不播种演示数据，只保留内置管理员；JWT_SECRET 必须自己给
+      SPRING_PROFILES_ACTIVE: prod
+      SEED_ENABLED: "false"
+      JWT_SECRET: ${JWT_SECRET:-please-change-this-secret-in-production-0123456789}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@inspur.com}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-bsp@1&BSP@2}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com}
+      LLM_MODEL: ${LLM_MODEL:-deepseek-chat}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      WEKNORA_BASE_URL: ${WEKNORA_BASE_URL:-}
+      WEKNORA_API_KEY: ${WEKNORA_API_KEY:-}
+      # 想用 PostgreSQL 时把这四行打开（容器需能访问到 postgres）
+      # DB_DRIVER: org.postgresql.Driver
+      # DB_URL: jdbc:postgresql://postgres:5432/astra
+      # DB_USERNAME: astra
+      # DB_PASSWORD: astra_pm_2026
+    volumes:
+      - astra-data:/app/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1/api/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+
+volumes:
+  astra-data:

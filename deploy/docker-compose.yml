@@ -2,10 +2,16 @@ services:
   backend:
     build:
       context: ../backend
-      dockerfile: ../deploy/backend.Dockerfile
+      dockerfile: Dockerfile
+    image: astra-pm-backend:0.1.0
     container_name: astra-pm-backend
     restart: unless-stopped
     environment:
+      # 生产配置：不播种演示数据，只保留内置管理员
+      SPRING_PROFILES_ACTIVE: prod
+      SEED_ENABLED: "false"
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@inspur.com}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-bsp@1&BSP@2}
       DB_DRIVER: org.postgresql.Driver
       DB_URL: jdbc:postgresql://postgres:5432/astra
       DB_USERNAME: astra
@@ -14,7 +20,7 @@ services:
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-deepseek-chat}
-      WEKNORA_BASE_URL: ${WEKNORA_BASE_URL:-http://host.docker.internal:8080}
+      WEKNORA_BASE_URL: ${WEKNORA_BASE_URL:-http://host.docker.internal:8081}
       WEKNORA_API_KEY: ${WEKNORA_API_KEY:-}
       STORAGE_TYPE: ${STORAGE_TYPE:-local}
       TZ: Asia/Shanghai
@@ -25,18 +31,25 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
 
   frontend:
     build:
       context: ../frontend
       dockerfile: Dockerfile
-      args: {}
+    image: astra-pm-frontend:0.1.0
     container_name: astra-pm-frontend
     restart: unless-stopped
     ports:
       - "80:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_started
 
   postgres:
     image: postgres:16-alpine

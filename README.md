@@ -215,17 +215,86 @@ $env:MINIO_ENDPOINT="http://127.0.0.1:9000"
 $env:MINIO_ACCESS_KEY="minioadmin"; $env:MINIO_SECRET_KEY="minioadmin"; $env:MINIO_BUCKET="astra-pm"
 ```
 
-## 6. 部署
+## 6. 部署（Docker）
+
+### 6.1 一体化镜像（推荐，一条命令）
+
+一个容器里跑 nginx + 后端，默认 H2 文件库，不依赖任何外部服务：
+
+```bash
+# 在仓库根目录
+docker build -t astra-pm:0.1.0 .
+
+docker run -d --name astra-pm \
+  -p 8080:80 \
+  -v astra-data:/app/data \
+  -e JWT_SECRET="换成你自己的 32 位以上随机串" \
+  -e LLM_API_KEY="sk-xxxx" \
+  astra-pm:0.1.0
+
+# 打开 http://localhost:8080
+```
+
+或者用 compose：
 
 ```bash
 cd deploy
-cp .env.example .env      # 填 JWT_SECRET / LLM_API_KEY / WEKNORA_API_KEY
+docker compose -f docker-compose.single.yml up -d --build
+```
+
+镜像内部结构：`nginx` 监听 80（对外），静态资源在 `/usr/share/nginx/html`，`/api/` 反代到同容器的 `127.0.0.1:8081`（Spring Boot），数据落在卷 `/app/data`（H2 与附件）。容器自带 healthcheck（`/api/actuator/health`），入口脚本会先等后端就绪再起 nginx。
+
+### 6.2 生产环境清单（重要）
+
+镜像默认带 `SPRING_PROFILES_ACTIVE=prod`，**不会写入任何演示数据**：库里只有 `ADMIN_EMAIL` 这一个账号，0 个工作区、0 个项目、0 条任务；同时 H2 控制台与接口文档默认关闭。
+
+| 项 | 怎么确认 / 怎么做 |
+| --- | --- |
+| 演示数据 | `SEED_ENABLED=false`（prod profile 已默认）。想验证：登录后「用户管理」只有 1 个账号、「工作区管理」为空 |
+| 密钥 | `JWT_SECRET` 在 prod 下**没有默认值**，不配置会直接启动失败（故意如此，避免把开发密钥带上线），≥32 字符 |
+| 管理员 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` 决定首次启动创建谁；**登录后立刻去「用户管理」改密码** |
+| 大模型 | `LLM_API_KEY` + `LLM_BASE_URL` + `LLM_MODEL`，或登录后在「设置 → 模型」里填（热生效） |
+| 知识库 | `WEKNORA_BASE_URL` / `WEKNORA_API_KEY`，没接就保持空，页面会显示「未连接」 |
+| 存储 | 生产建议 `STORAGE_TYPE=minio`；用本地存储必须给 `/app/data` 挂持久卷 |
+| 备份 | 卷 `/app/data`（H2 库 + 附件）；切 PostgreSQL 则备份数据库 |
+| 接口文档 | 需要时设 `API_DOCS_ENABLED=true`，否则 `/api/docs` 返回 404 |
+| 首次使用 | 管理员登录后去「系统 → 工作区管理」建第一个工作区，再在「用户管理」建账号并分配角色 |
+
+从演示库切生产：不要复用旧的 H2 文件/数据卷，直接给一个新卷（`-v astra-data:/app/data` 首次会自动创建空库）。本地开发想保留演示数据则不要设 `prod`，默认 `SEED_ENABLED=true`。
+
+### 6.3 分离部署（后端 + 前端 nginx + PostgreSQL）
+
+```bash
+cd deploy
+cp .env.example .env        # 填 JWT_SECRET / LLM_API_KEY / WEKNORA_API_KEY
 docker compose up -d --build
 ```
 
 - 前端 + nginx：http://服务器/ （80）
 - 后端：http://服务器:8080/api
+- PostgreSQL：`deploy/data/postgres`，首次启动自动建库建表并播种演示数据
 - nginx 已对 `/api` 关闭 `proxy_buffering`，否则 AI 流式回答会「整段跳出」
+- 两个服务都带 healthcheck；`docker compose logs -f backend` 看启动日志
+
+### 6.4 镜像里可用的环境变量
+
+| 变量 | 默认 | 说明 |
+| --- | --- | --- |
+| `JWT_SECRET` | 内置开发值 | **生产必须改**，≥32 字符 |
+| `DB_URL` / `DB_USERNAME` / `DB_PASSWORD` / `DB_DRIVER` | H2 文件库 | 切 PG 时四个一起给 |
+| `LLM_BASE_URL` / `LLM_MODEL` / `LLM_API_KEY` | deepseek | 也可启动后在「设置 → 模型」里改，热生效 |
+| `WEKNORA_BASE_URL` / `WEKNORA_API_KEY` | 空 | 知识库服务地址 |
+| `STORAGE_TYPE` / `STORAGE_DIR` / `MINIO_*` | local | 附件存储 |
+| `JAVA_OPTS` | `-Xms256m -Xmx1g` | 容器内存小于 1G 时调小 `-Xmx` |
+
+### 6.5 关于构建验证
+
+本机没有安装 Docker，**镜像构建没有在本环境实跑过**。为降低风险，构建链路里两个关键产物都用等价命令验证了：
+
+- `mvn -DskipTests package` → `astra-pm-0.1.0.jar`（78 MB），用 `java -jar` 在 8081 端口独立启动成功、health 200、登录成功；
+- `npm run build` → `dist/`（56 个静态文件），资源路径为 `/assets/...`，接口走同源 `/api`。
+
+镜像里的步骤与上述命令完全一致（相同的 `pom.xml`、相同的 `npm run build`、相同的 `nginx.conf` 反代规则）。首次 `docker build` 如果卡在拉基础镜像，配置一下镜像加速即可。
 
 ## 7. 目录结构
 
@@ -267,6 +336,8 @@ PM/
 | 账号体系 | 注册接口 → 401；管理员建号 → 新号可登录；非管理员访问 `/admin/users` → 403；停用后登录 → 403；添加未开通账号 → 404 带中文提示；删除账号 → 任务变未指派、账号从列表消失；删除自己 → 400 | 全部符合预期 |
 | 租户隔离 | 新建「隔离测试空间」并建项目/任务/评论/工时/标签/里程碑/迭代；普通成员看不到该工作区、直接带 header 访问 → 403；管理员列表看到 2 个工作区、成员只看得到自己的；彻底删除后工作区与项目全部消失、无外键残留 | 全部符合预期 |
 | 页面 E2E | `node scripts/e2e-smoke.mjs`（Chrome headless + CDP，13 个页面 + 抽屉交互 + 用户/工作区管理结构探针 + 侧栏折叠） | **17/17 通过**，0 console error、0 页面异常、无横向溢出 |
+| 生产模式 | `SPRING_PROFILES_ACTIVE=prod` + 空库启动：账号 1 个、工作区 0、项目 0；`/api/docs` 与 `/api/h2-console` 均 404；缺 `X-Workspace-Id` 返回 400（原来是 500） | 全部符合预期 |
+| 首次使用 | `node scripts/e2e-firstrun.mjs`（空库 + 管理员登录）：工作台与项目页都给出「去创建工作区」引导，工作区管理页显示空态 | **3/3 通过**，0 页面异常 |
 | AI 链路 | `node scripts/mock-llm.mjs` 假模型 + `POST /ai/chat` | `tool(running) → tool(done) → delta × N → usage → done` 事件齐全 |
 | 知识库降级 | 未部署实例时访问 | `/kb/health` 返回 `connected=false` + 中文原因，前端整页空态 + 「去设置」 |
 
