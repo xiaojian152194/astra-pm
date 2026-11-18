@@ -28,4 +28,8 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
 
     @Query("select p.taskSeq from Project p where p.id = :id")
     Long currentTaskSeq(@Param("id") Long id);
+
+    List<Project> findByWorkspaceId(Long workspaceId);
+
+    void deleteByWorkspaceId(Long workspaceId);
 }

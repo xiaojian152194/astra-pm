@@ -57,4 +57,10 @@ public interface TaskRepository extends JpaRepository<Task, Long>, JpaSpecificat
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update Task t set t.assigneeId = null where t.assigneeId = :userId")
     int clearAssignee(@Param("userId") Long userId);
+
+    List<Task> findByWorkspaceId(Long workspaceId);
+
+    long countByWorkspaceIdAndArchivedFalse(Long workspaceId);
+
+    void deleteByWorkspaceId(Long workspaceId);
 }

@@ -12,4 +12,6 @@ public interface ActivityRepository extends JpaRepository<Activity, Long> {
     Page<Activity> findByProjectIdOrderByCreatedAtDesc(Long projectId, Pageable pageable);
 
     List<Activity> findTop20ByTaskIdOrderByCreatedAtDesc(Long taskId);
+
+    void deleteByWorkspaceId(Long workspaceId);
 }

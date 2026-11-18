@@ -50,6 +50,25 @@
 
 `AdminUserDto{id,email,displayName,title,avatarColor,systemAdmin,enabled,workspaceCount,lastLoginAt,createdAt}`
 
+## 1.2 工作区管理（仅系统管理员）
+
+> 跨租户视角：管理员可以看到并维护**所有**工作区；普通用户只能看到自己加入的工作区。
+> 管理员没有成员记录时，`MembershipService` 返回一个临时的 ADMIN 角色（不落库），
+> 因此管理员可以直接带 `X-Workspace-Id: 任意工作区` 访问其项目/任务。
+
+- `GET /admin/workspaces` → `AdminWorkspaceDto[]`（按创建时间倒序）
+- `POST /admin/workspaces` `{name,description?,color?,ownerId?}` → `AdminWorkspaceDto`
+  - `ownerId` 留空则归当前管理员；创建时自动给所有者建 OWNER 成员关系
+- `PUT /admin/workspaces/{id}` `{name?,description?,color?,ownerId?,archived?}` → `AdminWorkspaceDto`
+  - 传 `ownerId` 会转移所有者：新所有者升为 OWNER，原所有者降为 ADMIN
+  - `archived=true` 即归档（归档后不再出现在 `/workspaces` 列表里，数据保留）
+- `DELETE /admin/workspaces/{id}` → `void`（**硬删除，不可恢复**）
+  - 级联清理：项目、任务（含 task_label 关联）、评论、工时、附件（含本地/对象存储文件）、
+    里程碑、迭代、标签、活动、通知、知识库绑定、AI 会话与消息、用量记录、成员关系
+  - 账号本身不删除
+
+`AdminWorkspaceDto{id,name,slug,description,color,ownerId,ownerName,memberCount,projectCount,taskCount,archived,createdAt}`
+
 `UserDto{id,email,displayName,avatarColor,title,systemAdmin}`
 `WorkspaceDto{id,name,slug,description,color,role,ownerId,memberCount,createdAt}`
 `MemberDto{userId,email,displayName,avatarColor,title,role,joinedAt}`

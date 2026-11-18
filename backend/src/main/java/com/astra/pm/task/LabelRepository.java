@@ -9,4 +9,6 @@ public interface LabelRepository extends JpaRepository<Label, Long> {
     List<Label> findByWorkspaceIdOrderByNameAsc(Long workspaceId);
 
     Optional<Label> findByWorkspaceIdAndName(Long workspaceId, String name);
+
+    void deleteByWorkspaceId(Long workspaceId);
 }

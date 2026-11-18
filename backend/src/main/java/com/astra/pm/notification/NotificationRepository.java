@@ -18,4 +18,6 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     int markAllRead(@Param("userId") Long userId);
 
     void deleteByUserId(Long userId);
+
+    void deleteByWorkspaceId(Long workspaceId);
 }

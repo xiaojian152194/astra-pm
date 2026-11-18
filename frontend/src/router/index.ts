@@ -99,6 +99,12 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/AdminUsersView.vue'),
         meta: { title: '用户管理' },
       },
+      {
+        path: 'admin/workspaces',
+        name: 'admin-workspaces',
+        component: () => import('@/views/AdminWorkspacesView.vue'),
+        meta: { title: '工作区管理' },
+      },
     ],
   },
   {

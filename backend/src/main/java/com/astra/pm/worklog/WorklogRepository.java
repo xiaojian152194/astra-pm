@@ -32,4 +32,6 @@ public interface WorklogRepository extends JpaRepository<Worklog, Long> {
     void deleteByTaskId(Long taskId);
 
     void deleteByUserId(Long userId);
+
+    void deleteByTaskIdIn(java.util.Collection<Long> taskIds);
 }

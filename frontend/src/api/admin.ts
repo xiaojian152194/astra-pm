@@ -1,7 +1,10 @@
 import http from './http'
 import type {
+  AdminCreateWorkspacePayload,
+  AdminUpdateWorkspacePayload,
   AdminUserDto,
   AdminUserPage,
+  AdminWorkspaceDto,
   CreateUserPayload,
   CredentialRes,
   PasswordRes,
@@ -35,4 +38,28 @@ export function resetPassword(id: number, password?: string) {
 /** 删除账号（不可删除自己；系统至少保留一个管理员） */
 export function deleteUser(id: number) {
   return http.delete<void>(`/admin/users/${id}`)
+}
+
+/* ------------------------------------------------------------------ */
+/* 工作区管理（仅系统管理员，跨工作区）                                   */
+/* ------------------------------------------------------------------ */
+
+/** 全部工作区（含已归档），带成员/项目/任务计数与所有者 */
+export function listWorkspaces() {
+  return http.get<AdminWorkspaceDto[]>('/admin/workspaces')
+}
+
+/** 新建工作区：ownerId 留空则归属当前管理员 */
+export function createWorkspace(payload: AdminCreateWorkspacePayload) {
+  return http.post<AdminWorkspaceDto>('/admin/workspaces', payload)
+}
+
+/** 改名 / 改描述 / 换主题色 / 换所有者 / 归档或恢复 */
+export function updateWorkspace(id: number, payload: AdminUpdateWorkspacePayload) {
+  return http.put<AdminWorkspaceDto>(`/admin/workspaces/${id}`, payload)
+}
+
+/** 硬删除工作区，级联清理其下项目、任务、评论、工时、附件等全部数据 */
+export function deleteWorkspace(id: number) {
+  return http.delete<void>(`/admin/workspaces/${id}`)
 }

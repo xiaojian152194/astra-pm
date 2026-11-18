@@ -8,6 +8,7 @@ import {
   BellOutlined,
   BookOutlined,
   CheckSquareOutlined,
+  ClusterOutlined,
   DashboardOutlined,
   DownOutlined,
   LogoutOutlined,
@@ -72,7 +73,10 @@ const menuItems = computed<MenuProps['items']>(() => [
     children: [
       { key: '/settings', icon: h(SettingOutlined), label: '设置' },
       ...(auth.user?.systemAdmin
-        ? [{ key: '/admin/users', icon: h(SafetyCertificateOutlined), label: '用户管理' }]
+        ? [
+            { key: '/admin/workspaces', icon: h(ClusterOutlined), label: '工作区管理' },
+            { key: '/admin/users', icon: h(SafetyCertificateOutlined), label: '用户管理' },
+          ]
         : []),
     ],
   },

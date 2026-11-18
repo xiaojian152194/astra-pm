@@ -8,4 +8,6 @@ public interface AiConversationRepository extends JpaRepository<AiConversation, 
     List<AiConversation> findTop50ByWorkspaceIdAndUserIdOrderByUpdatedAtDesc(Long workspaceId, Long userId);
 
     List<AiConversation> findByUserId(Long userId);
+
+    List<AiConversation> findByWorkspaceId(Long workspaceId);
 }

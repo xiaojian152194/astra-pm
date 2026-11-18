@@ -57,6 +57,17 @@ public class WorkspaceService {
 
     @Transactional(readOnly = true)
     public List<WorkspaceDto> listFor(Long userId) {
+        // 系统管理员可以看到全部工作区（跨租户可见），普通用户只能看到自己加入的
+        AppUser current = userRepository.findById(userId).orElse(null);
+        if (current != null && current.isSystemAdmin()) {
+            return workspaceRepository.findAll().stream()
+                    .filter(w -> !w.isArchived())
+                    .sorted(Comparator.comparing(Workspace::getCreatedAt))
+                    .map(w -> toDto(w, membershipRepository.findByWorkspaceIdAndUserId(w.getId(), userId)
+                            .map(Membership::getRole)
+                            .orElse(WorkspaceRole.ADMIN)))
+                    .toList();
+        }
         List<Membership> memberships = membershipRepository.findByUserId(userId);
         if (memberships.isEmpty()) {
             return List.of();

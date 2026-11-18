@@ -8,4 +8,6 @@ public interface KbBindingRepository extends JpaRepository<KbBinding, Long> {
     List<KbBinding> findByWorkspaceIdOrderByCreatedAtDesc(Long workspaceId);
 
     List<KbBinding> findByWorkspaceIdAndEnabledTrue(Long workspaceId);
+
+    void deleteByWorkspaceId(Long workspaceId);
 }

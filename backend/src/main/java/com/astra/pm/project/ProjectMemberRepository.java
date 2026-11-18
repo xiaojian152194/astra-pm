@@ -2,6 +2,7 @@ package com.astra.pm.project;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -15,6 +16,8 @@ public interface ProjectMemberRepository extends JpaRepository<ProjectMember, Lo
     void deleteByProjectIdAndUserId(Long projectId, Long userId);
 
     void deleteByProjectId(Long projectId);
+
+    void deleteByProjectIdIn(Collection<Long> projectIds);
 
     void deleteByUserId(Long userId);
 }

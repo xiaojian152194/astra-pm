@@ -105,6 +105,8 @@ AI 工具调用**继承当前用户权限**：工具内部一律走同一套 `Me
 
 **账号开通是系统级权限，不随工作区角色走**：`POST /auth/register` 已移除（自助注册关闭），账号的创建/停用/密码重置只能由 `systemAdmin` 通过 `/admin/users` 完成；工作区 OWNER/ADMIN 只能把**已存在的账号**拉进工作区并分配角色。内置管理员由启动引导 `astra.bootstrap.*` 保证存在（默认 `admin@inspur.com`），不随种子数据一起被删除。
 
+**跨租户例外只有一个人群**：系统管理员。`/admin/workspaces` 让他看到全部工作区并做增删改；`MembershipService.require()` 在他没有成员记录时返回一个临时的 ADMIN 角色（不落库），所以他能带任意 `X-Workspace-Id` 进入别的工作区看项目。普通成员的隔离不变：只能看到自己 `Membership` 里有的工作区，越权请求一律 403。
+
 ## 6. AI 层设计
 
 ```

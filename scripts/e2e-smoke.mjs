@@ -252,6 +252,24 @@ async function main() {
     widthRestored,
   })
 
+  // 4.2 工作区管理页：表格是否渲染、是否只有一行（内蒙浪潮）、进入/编辑/删除是否都在
+  await goto(`${BASE}/admin/workspaces`)
+  const wsProbe = await evaluate(`(() => {
+    const rows = document.querySelectorAll('.ant-table-tbody tr.ant-table-row');
+    const links = [...document.querySelectorAll('.row-actions a, .row-actions span')].map((e) => e.textContent.trim());
+    return {
+      rows: rows.length,
+      firstCell: rows[0] ? rows[0].innerText.replace(/\\s+/g, ' ').slice(0, 40) : '',
+      links: links.slice(0, 5),
+      hasDelete: links.includes('删除'),
+    };
+  })()`)
+  await screenshot('16-admin-workspaces')
+  record('admin-workspaces', {
+    ok: wsProbe.rows > 0 && wsProbe.hasDelete,
+    ...wsProbe,
+  })
+
   // 5. 看板页做一次真实交互：点开第一个任务卡片，看抽屉是否出现
   await goto(`${BASE}/projects/${projectId}`)
   const boardStats = await evaluate(`(() => ({
