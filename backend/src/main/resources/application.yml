@@ -1,0 +1,81 @@
+server:
+  port: ${SERVER_PORT:8080}
+  servlet:
+    context-path: /api
+  compression:
+    enabled: true
+
+spring:
+  application:
+    name: astra-pm
+  datasource:
+    url: ${DB_URL:jdbc:h2:file:./data/astra-pm;AUTO_SERVER=TRUE}
+    username: ${DB_USERNAME:sa}
+    password: ${DB_PASSWORD:}
+    driver-class-name: ${DB_DRIVER:org.h2.Driver}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        format_sql: false
+        jdbc:
+          time_zone: Asia/Shanghai
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+  servlet:
+    multipart:
+      max-file-size: 100MB
+      max-request-size: 120MB
+  jackson:
+    default-property-inclusion: non_null
+    time-zone: Asia/Shanghai
+
+astra:
+  jwt:
+    secret: ${JWT_SECRET:astra-pm-dev-secret-change-me-in-production-0123456789}
+    access-ttl-minutes: ${JWT_TTL:720}
+  storage:
+    # local | minio
+    type: ${STORAGE_TYPE:local}
+    local-dir: ${STORAGE_DIR:./data/uploads}
+    minio:
+      endpoint: ${MINIO_ENDPOINT:http://127.0.0.1:9000}
+      access-key: ${MINIO_ACCESS_KEY:minioadmin}
+      secret-key: ${MINIO_SECRET_KEY:minioadmin}
+      bucket: ${MINIO_BUCKET:astra-pm}
+  llm:
+    # any OpenAI-compatible endpoint: deepseek / qwen(dashscope) / ollama / vllm
+    base-url: ${LLM_BASE_URL:https://api.deepseek.com}
+    api-key: ${LLM_API_KEY:}
+    model: ${LLM_MODEL:deepseek-chat}
+    temperature: ${LLM_TEMPERATURE:0.3}
+    timeout-seconds: ${LLM_TIMEOUT:120}
+  weknora:
+    # 注意：本系统默认占用 8080，WeKnora 官方镜像默认也是 8080，
+    # 同机部署请把 WeKnora 映射到 8081（docker run -p 8081:8080 ...）
+    base-url: ${WEKNORA_BASE_URL:http://127.0.0.1:8081}
+    api-key: ${WEKNORA_API_KEY:}
+    # X-API-Key | Bearer
+    api-key-header: ${WEKNORA_API_KEY_HEADER:X-API-Key}
+    api-prefix: ${WEKNORA_API_PREFIX:/api/v1}
+    timeout-seconds: ${WEKNORA_TIMEOUT:60}
+  webhook:
+    enabled: ${WEBHOOK_ENABLED:false}
+    url: ${WEBHOOK_URL:}
+    secret: ${WEBHOOK_SECRET:}
+
+springdoc:
+  swagger-ui:
+    path: /docs
+    operations-sorter: method
+  api-docs:
+    path: /v3/api-docs
+
+logging:
+  level:
+    com.astra.pm: INFO
+    org.hibernate.SQL: WARN

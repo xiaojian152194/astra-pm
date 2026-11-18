@@ -1,0 +1,82 @@
+services:
+  backend:
+    build:
+      context: ../backend
+      dockerfile: ../deploy/backend.Dockerfile
+    container_name: astra-pm-backend
+    restart: unless-stopped
+    environment:
+      DB_DRIVER: org.postgresql.Driver
+      DB_URL: jdbc:postgresql://postgres:5432/astra
+      DB_USERNAME: astra
+      DB_PASSWORD: astra_pm_2026
+      JWT_SECRET: ${JWT_SECRET:-please-change-this-secret-in-production-0123456789}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-deepseek-chat}
+      WEKNORA_BASE_URL: ${WEKNORA_BASE_URL:-http://host.docker.internal:8080}
+      WEKNORA_API_KEY: ${WEKNORA_API_KEY:-}
+      STORAGE_TYPE: ${STORAGE_TYPE:-local}
+      TZ: Asia/Shanghai
+    volumes:
+      - ./data/backend:/app/data
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+      args: {}
+    container_name: astra-pm-frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: astra-pm-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: astra
+      POSTGRES_USER: astra
+      POSTGRES_PASSWORD: astra_pm_2026
+      TZ: Asia/Shanghai
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U astra -d astra"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    ports:
+      - "5432:5432"
+
+  # 可选：对象存储（把 STORAGE_TYPE 改成 minio 后启用）
+  minio:
+    image: minio/minio:latest
+    container_name: astra-pm-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    volumes:
+      - ./data/minio:/data
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    profiles: ["minio"]
+
+  # 可选：WeKnora 知识库（独立部署时把 WEKNORA_BASE_URL 指过去即可）
+  # weknora:
+  #   image: wechatopenai/weknora-app:latest
+  #   container_name: weknora
+  #   ports: ["8081:8080"]
+  #   env_file: ./weknora.env
+  #   profiles: ["weknora"]

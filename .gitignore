@@ -1,0 +1,32 @@
+# ---- Java / Maven ----
+backend/target/
+backend/data/
+*.class
+*.jar
+!backend/.mvn/wrapper/maven-wrapper.jar
+
+# ---- Node ----
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+npm-debug.log*
+pnpm-debug.log*
+
+# ---- IDE ----
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+
+# ---- OS ----
+Thumbs.db
+.DS_Store
+
+# ---- 运行时数据 ----
+data/
+logs/
+*.mv.db
+*.trace.db
+.env
+.env.local
