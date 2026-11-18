@@ -196,9 +196,9 @@ public class DataSeeder implements ApplicationRunner {
         Workspace workspace = workspaceRepository.findBySlug("xingzhou-tech").orElse(null);
         if (workspace == null) {
             workspace = new Workspace();
-            workspace.setName("星舟科技");
+            workspace.setName("内蒙浪潮");
             workspace.setSlug(uniqueSlug("xingzhou-tech"));
-            workspace.setDescription("星舟科技研发中心 · 智能客服与数据中台产品线");
+            workspace.setDescription("内蒙浪潮 · 智能客服与数据中台产品线");
             workspace.setColor("#4F46E5");
             workspace.setOwnerId(users.admin().getId());
             workspace = workspaceRepository.save(workspace);
@@ -631,7 +631,7 @@ public class DataSeeder implements ApplicationRunner {
         activity(seed, mob, null, seed.users.pm().getId(), "PROJECT_CREATED",
                 "创建了项目「移动端 3.0」", "{\"projectKey\":\"MOB\"}", past(seed.today.minusDays(17), 14));
         activity(seed, null, null, seed.users.admin().getId(), "MEMBER_JOINED",
-                "苏沐 加入了工作区「星舟科技」", "{\"role\":\"MEMBER\"}", past(seed.today.minusDays(16), 9));
+                "苏沐 加入了工作区「内蒙浪潮」", "{\"role\":\"MEMBER\"}", past(seed.today.minusDays(16), 9));
         activity(seed, ast, null, seed.users.pm().getId(), "MILESTONE_CREATED",
                 "新增里程碑「客服工作台 v1.0」", "{\"dueDate\":\"" + seed.today.plusDays(30) + "\"}",
                 past(seed.today.minusDays(15), 15));
