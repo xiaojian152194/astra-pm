@@ -2,9 +2,14 @@
 # 仅后端镜像（配合 deploy/docker-compose.yml 使用，前端由 nginx 容器托管）
 #   docker build -t astra-pm-backend:0.1.0 backend/
 FROM maven:3.9-eclipse-temurin-17 AS build
+ARG MAVEN_MIRROR_URL=https://maven.aliyun.com/repository/public
 WORKDIR /app
-# 国内 Maven 镜像 + 依赖缓存挂载
-COPY maven-settings.xml /root/.m2/settings.xml
+# 在镜像内生成 settings.xml，不依赖仓库里的额外文件（构建上下文里少文件也不会挂）
+RUN mkdir -p /root/.m2 && printf '%s%s%s' \
+      '<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"><mirrors><mirror><id>mirror</id><name>mirror</name><url>' \
+      "$MAVEN_MIRROR_URL" \
+      '</url><mirrorOf>central</mirrorOf></mirror></mirrors></settings>' \
+    > /root/.m2/settings.xml
 COPY pom.xml ./
 RUN --mount=type=cache,target=/root/.m2/repository \
     mvn -B -q -DskipTests dependency:go-offline

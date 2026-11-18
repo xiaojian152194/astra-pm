@@ -318,7 +318,7 @@ RUN --mount=type=cache,target=/root/.m2/repository mvn ... dependency:go-offline
 RUN --mount=type=cache,target=/root/.npm npm ci --registry=https://registry.npmmirror.com
 ```
 
-- Maven 走阿里云（`backend/maven-settings.xml` 会复制进构建层），npm 走 `npmmirror`
+- Maven 走阿里云（**在镜像里直接生成 `settings.xml`**，不依赖仓库里的额外文件，避免构建上下文缺文件导致 COPY 失败），npm 走 `npmmirror`
 - `pom.xml` / `package.json` 先单独 COPY，改 `src/` 不会让依赖层失效
 - 根目录 `.dockerignore` 排除了 `node_modules`、`target`、`data`，构建上下文从几百 MB 降到几 MB
 
@@ -348,6 +348,17 @@ docker build --build-arg NPM_REGISTRY=https://registry.npmmirror.com -t astra-pm
 cd backend && mvn -DskipTests package   # → target/astra-pm-0.1.0.jar
 cd frontend && npm run build            # → dist/
 ```
+
+### 6.7 常见构建报错对照
+
+| 报错 | 原因 | 处理 |
+| --- | --- | --- |
+| `failed to compute cache key: "/backend/xxx": not found` | 构建上下文不是仓库根目录，或上下文里缺文件 | 必须在**仓库根目录**执行 `docker build .`；用 `docker build --progress=plain . 2>&1 \| head -20` 看 `transferring context` 的大小，只有几 KB 就说明目录不对 |
+| `the --mount option requires BuildKit` | Docker 版本旧 / 没开 BuildKit | `DOCKER_BUILDKIT=1 docker build ...`，或升级 Docker（23+ 默认开启） |
+| `apt-get update` 那层失败 | 容器内 DNS / 网络策略不通 | 配宿主机 DNS 或镜像加速；内网可加 `--network=host` |
+| `COPY --from=api ... not found` | 前一阶段构建其实失败了，日志在上面 | 往上翻找第一个真正的错误，通常就是上表某一条 |
+
+> 镜像里的 Maven `settings.xml` 是在构建过程中用 `printf` 直接生成的，不依赖仓库里的任何额外文件——这样即使构建上下文不完整，也不会在 `COPY` 阶段报 `not found`。想换源改 Dockerfile 里的 `MAVEN_MIRROR_URL`（`--build-arg` 亦可）。
 
 ## 7. 目录结构
 

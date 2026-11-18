@@ -23,9 +23,15 @@ RUN npm run build
 
 # ---------- 2. 构建后端 ----------
 FROM maven:3.9-eclipse-temurin-17 AS api
+ARG MAVEN_MIRROR_URL=https://maven.aliyun.com/repository/public
 WORKDIR /src
-# 用国内 Maven 镜像，避免容器里从 Central 拉包
-COPY backend/maven-settings.xml /root/.m2/settings.xml
+# 直接在镜像里生成 settings.xml：不依赖仓库里的额外文件，
+# 避免“构建上下文里少个文件导致 COPY 失败”这类问题
+RUN mkdir -p /root/.m2 && printf '%s%s%s' \
+      '<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"><mirrors><mirror><id>mirror</id><name>mirror</name><url>' \
+      "$MAVEN_MIRROR_URL" \
+      '</url><mirrorOf>central</mirrorOf></mirror></mirrors></settings>' \
+    > /root/.m2/settings.xml
 COPY backend/pom.xml ./
 RUN --mount=type=cache,target=/root/.m2/repository \
     mvn -B -q -DskipTests dependency:go-offline
