@@ -32,6 +32,10 @@ export function renderInline(text: string): string {
           '<a class="md-link" href="$2" target="_blank" rel="noopener noreferrer">$1</a>',
         )
         .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/__([^_\n]+)__/g, '<strong>$1</strong>')
+        // 模型输出被截断时可能留下未闭合的 ** 或 __，直接吞掉，避免正文里出现裸标记
+        .replace(/\*\*/g, '')
+        .replace(/__/g, '')
     })
     .join('')
 }
@@ -42,6 +46,7 @@ export function renderBlocks(text: string): string {
   const out: string[] = []
   let listType: 'ul' | 'ol' | null = null
   let paragraph: string[] = []
+  let tableRows: string[] = []
 
   const flushParagraph = (): void => {
     if (!paragraph.length) return
@@ -53,14 +58,59 @@ export function renderBlocks(text: string): string {
     out.push(`</${listType}>`)
     listType = null
   }
+  const isSeparatorRow = (cells: string[]): boolean =>
+    cells.length > 0 && cells.every((cell) => /^:?-{2,}:?$/.test(cell.trim()))
+
+  /** 把连续以 | 开头的行渲染成真正的表格（模型回答里很常见） */
+  const flushTable = (): void => {
+    if (!tableRows.length) return
+    const rows = tableRows.map((row) =>
+      row
+        .replace(/^\s*\|/, '')
+        .replace(/\|\s*$/, '')
+        .split('|')
+        .map((cell) => cell.trim()),
+    )
+    tableRows = []
+
+    const hasHeader = rows.length >= 2 && isSeparatorRow(rows[1])
+    const header = hasHeader ? rows[0] : null
+    const body = (hasHeader ? rows.slice(2) : rows).filter((cells) => !isSeparatorRow(cells))
+    if (!header && !body.length) return
+
+    const parts: string[] = ['<div class="md-table-wrap"><table class="md-table">']
+    if (header) {
+      parts.push('<thead><tr>')
+      header.forEach((cell) => parts.push(`<th>${renderInline(cell)}</th>`))
+      parts.push('</tr></thead>')
+    }
+    parts.push('<tbody>')
+    body.forEach((cells) => {
+      parts.push('<tr>')
+      cells.forEach((cell) => parts.push(`<td>${renderInline(cell)}</td>`))
+      parts.push('</tr>')
+    })
+    parts.push('</tbody></table></div>')
+    out.push(parts.join(''))
+  }
 
   for (const line of lines) {
     const trimmed = line.trim()
     if (!trimmed) {
       flushParagraph()
       closeList()
+      flushTable()
       continue
     }
+
+    // 表格行：先攒起来，遇到非表格行再整体渲染
+    if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
+      flushParagraph()
+      closeList()
+      tableRows.push(trimmed)
+      continue
+    }
+    flushTable()
 
     const headingMatch = /^(#{1,6})\s+(.*)$/.exec(trimmed)
     if (headingMatch) {
@@ -71,7 +121,7 @@ export function renderBlocks(text: string): string {
       continue
     }
 
-    const orderedMatch = /^(\d+)[.)]\s+(.*)$/.exec(trimmed)
+    const orderedMatch = /^(\d+)[.)、]\s*(.*)$/.exec(trimmed)
     if (orderedMatch) {
       flushParagraph()
       if (listType !== 'ol') {
@@ -95,20 +145,13 @@ export function renderBlocks(text: string): string {
       continue
     }
 
-    // 表格行：不做完整表格解析，但保留可读性（用等宽字体展示）
-    if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
-      flushParagraph()
-      closeList()
-      out.push(`<div class="md-table-line">${escapeHtml(trimmed)}</div>`)
-      continue
-    }
-
     closeList()
     paragraph.push(trimmed)
   }
 
   flushParagraph()
   closeList()
+  flushTable()
   return out.join('')
 }
 

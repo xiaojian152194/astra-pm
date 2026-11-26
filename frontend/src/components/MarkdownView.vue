@@ -91,15 +91,35 @@ const html = computed(() => renderMarkdown(props.source))
   text-underline-offset: 2px;
 }
 
-.markdown-view :deep(.md-table-line) {
-  font-family: 'JetBrains Mono', 'SFMono-Regular', Consolas, monospace;
-  font-size: 12px;
-  color: var(--astra-text-secondary, #475569);
-  background: #f8fafc;
-  border-radius: 6px;
-  padding: 2px 8px;
-  margin: 2px 0;
-  white-space: pre-wrap;
+.markdown-view :deep(.md-table-wrap) {
+  margin: 8px 0 10px;
+  overflow-x: auto;
+}
+
+.markdown-view :deep(.md-table) {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.markdown-view :deep(.md-table th),
+.markdown-view :deep(.md-table td) {
+  border: 1px solid var(--astra-border, #e7e9f0);
+  padding: 6px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.markdown-view :deep(.md-table th) {
+  background: #f8f9fd;
+  font-weight: 600;
+  color: var(--astra-text, #0f172a);
+  white-space: nowrap;
+}
+
+.markdown-view :deep(.md-table tbody tr:nth-child(even) td) {
+  background: #fcfcfe;
 }
 
 .md-caret {

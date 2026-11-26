@@ -532,6 +532,32 @@ function pick(text: string): void {
   font-family: 'JetBrains Mono', 'SFMono-Regular', Consolas, monospace;
 }
 
+:deep(.md-table-wrap) {
+  margin: 8px 0 10px;
+  overflow-x: auto;
+}
+
+:deep(.md-table) {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+:deep(.md-table th),
+:deep(.md-table td) {
+  border: 1px solid var(--astra-border);
+  padding: 6px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+
+:deep(.md-table th) {
+  background: #f8f9fd;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 :deep(.md-code-block) {
   margin: 8px 0;
   padding: 11px 13px;

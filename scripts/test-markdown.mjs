@@ -26,6 +26,9 @@ const source = [
 ].join('\n')
 
 const html = renderMarkdown(source)
+const tableSource = ['| 角色 | 定位 |', '|---|---|', '| **审核员** | 牵头 |', '| 维护员 | 录入 |'].join('\n')
+const tableHtml = renderMarkdown(tableSource)
+
 const checks = {
   heading: html.includes('<h3 class="md-h">结论</h3>'),
   bold: html.includes('<strong>进度正常</strong>'),
@@ -34,7 +37,13 @@ const checks = {
   codeBlock: html.includes('<pre class="md-code-block">'),
   link: html.includes('<a class="md-link" href="https://example.com"'),
   xssEscaped: renderMarkdown('<script>alert(1)</script>').includes('&lt;script&gt;'),
-  tableLine: renderMarkdown('| a | b |').includes('md-table-line'),
+  table: tableHtml.includes('<table class="md-table">'),
+  tableHeader: tableHtml.includes('<th>角色</th>'),
+  tableBoldCell: tableHtml.includes('<td><strong>审核员</strong></td>'),
+  tableNoRawPipes: !tableHtml.includes('| 角色 |'),
+  tableNoRawStars: !tableHtml.includes('**'),
+  chineseOrderedList: renderMarkdown('1、第一条\n2、第二条').includes('<ol class="md-list">'),
+  strayBoldMarker: !renderMarkdown('被截断的**加粗').includes('**'),
   empty: renderMarkdown('') === '',
 }
 

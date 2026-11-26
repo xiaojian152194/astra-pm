@@ -12,20 +12,16 @@ const props = withDefaults(
     citations: Citation[]
     /** 标题前缀，AI 对话用「引用」、知识库问答用「命中片段」 */
     label?: string
-    /** 紧凑模式：单行列表 + 默认折叠，适合命中片段很多的场景 */
+    /** 紧凑模式：所有命中排成一行横向滚动的胶囊 */
     compact?: boolean
-    /** 紧凑模式下默认展示几条 */
-    initial?: number
   }>(),
-  { label: '引用', compact: false, initial: 5 },
+  { label: '引用', compact: false },
 )
 
 const open = ref(false)
 const active = ref<Citation | null>(null)
-const expanded = ref(false)
 
 const items = computed(() => props.citations.filter((item) => Boolean(item && (item.content || item.documentTitle))))
-const visible = computed(() => (props.compact && !expanded.value ? items.value.slice(0, props.initial) : items.value))
 const heading = computed(() => props.label || '引用')
 
 function scoreText(citation: Citation): string {
@@ -50,25 +46,21 @@ function openCitation(citation: Citation): void {
       <span class="citation-list__hint">{{ compact ? '点击查看全文' : '点击查看全文片段' }}</span>
     </div>
 
-    <!-- 紧凑模式：每条一行，只显示文档名与相关度 -->
-    <ul v-if="compact" class="cite-rows">
-      <li v-for="(citation, index) in visible" :key="citation.chunkId || `${index}-${citation.documentTitle || ''}`">
-        <button type="button" class="cite-row" @click="openCitation(citation)">
-          <span class="cite-row__index">{{ index + 1 }}</span>
-          <span class="cite-row__title">{{ citation.documentTitle || '未命名文档' }}</span>
-          <span v-if="scoreText(citation)" class="cite-row__score">{{ scoreText(citation) }}</span>
-        </button>
-      </li>
-    </ul>
-
-    <button
-      v-if="compact && items.length > initial"
-      type="button"
-      class="cite-more"
-      @click="expanded = !expanded"
-    >
-      {{ expanded ? '收起' : `展开全部 ${items.length} 条` }}
-    </button>
+    <!-- 紧凑模式：所有命中排成一行，横向滚动，不占纵向空间 -->
+    <div v-if="compact" class="cite-chips">
+      <button
+        v-for="(citation, index) in items"
+        :key="citation.chunkId || `${index}-${citation.documentTitle || ''}`"
+        type="button"
+        class="cite-chip"
+        :title="citation.documentTitle || '未命名文档'"
+        @click="openCitation(citation)"
+      >
+        <span class="cite-chip__index">{{ index + 1 }}</span>
+        <span class="cite-chip__title">{{ citation.documentTitle || '未命名文档' }}</span>
+        <span v-if="scoreText(citation)" class="cite-chip__score">{{ scoreText(citation) }}</span>
+      </button>
+    </div>
 
     <div v-if="!compact" class="citation-list__grid">
       <button
@@ -244,44 +236,55 @@ function openCitation(citation: Citation): void {
   color: var(--astra-text-muted);
 }
 
-/* ---------- 紧凑模式：单行列表，命中很多时也不占地方 ---------- */
+/* ---------- 紧凑模式：一行横向排列的胶囊，命中很多也不占纵向空间 ---------- */
 .citation-list--compact {
   margin-top: 8px;
 }
 
-.cite-rows {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.cite-row {
-  width: 100%;
+.cite-chips {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 6px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 0 6px;
+  scrollbar-width: thin;
+}
+
+.cite-chips::-webkit-scrollbar {
+  height: 5px;
+}
+
+.cite-chips::-webkit-scrollbar-thumb {
+  background: #d9dcec;
+  border-radius: 999px;
+}
+
+.cite-chip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 280px;
+  padding: 2px 9px 2px 6px;
+  border: 1px solid var(--astra-border);
+  border-radius: 999px;
+  background: #fff;
   cursor: pointer;
-  text-align: left;
-  min-width: 0;
-  transition: background 0.15s ease;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background 0.15s ease;
 }
 
-.cite-row:hover {
-  background: #f5f6fb;
+.cite-chip:hover {
+  border-color: #c7cdf0;
+  background: #f8f9ff;
 }
 
-.cite-row__index {
+.cite-chip__index {
   flex: 0 0 16px;
   width: 16px;
   height: 16px;
-  border-radius: 4px;
+  border-radius: 50%;
   background: var(--astra-primary-soft);
   color: var(--astra-primary);
   font-size: 10px;
@@ -291,38 +294,18 @@ function openCitation(citation: Citation): void {
   justify-content: center;
 }
 
-.cite-row__title {
-  flex: 1;
+.cite-chip__title {
   min-width: 0;
-  font-size: 11.5px;
-  line-height: 1.4;
-  color: var(--astra-text-secondary);
+  max-width: 190px;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 11.5px;
+  color: var(--astra-text-secondary);
 }
 
-.cite-row__score {
+.cite-chip__score {
   flex: 0 0 auto;
   font-size: 10px;
   color: var(--astra-text-muted);
-  background: #f4f5fa;
-  border-radius: 999px;
-  padding: 0 6px;
-  line-height: 16px;
-}
-
-.cite-more {
-  margin-top: 4px;
-  padding: 2px 6px;
-  border: none;
-  background: none;
-  cursor: pointer;
-  font-size: 11px;
-  color: var(--astra-primary);
-}
-
-.cite-more:hover {
-  text-decoration: underline;
 }
 </style>

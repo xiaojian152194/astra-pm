@@ -29,6 +29,31 @@ const answering = ref(false)
 const error = ref<string | null>(null)
 const sessionId = ref<string | null>(null)
 
+/**
+ * WeKnora 会在答案正文里插入 `&lt;kb doc="xxx" chunk_id="..." /&gt;` 这样的引用锚点。
+ * 直接渲染会看到一堆原始标签，这里换成 [n] 与下方「命中片段」的序号对应；
+ * 对不上号的就丢掉，避免正文里出现杂讯。
+ */
+const citationIndex = computed(() => {
+  const map = new Map<string, number>()
+  citations.value.forEach((item, index) => {
+    if (item.documentTitle) map.set(item.documentTitle, index + 1)
+  })
+  return map
+})
+
+const displayAnswer = computed(() => {
+  if (!answer.value) return ''
+  return answer.value
+    .replace(/<\/?(?:kb|ref|citation)\b[^>]*>/gi, (tag) => {
+      const doc = /doc="([^"]*)"/i.exec(tag)?.[1]
+      const n = doc ? citationIndex.value.get(doc) : undefined
+      return n ? `[${n}]` : ''
+    })
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/ +([，。；：、）])/g, '$1')
+})
+
 let controller: AbortController | null = null
 
 const canAsk = computed(() => Boolean(question.value.trim()) && !answering.value && props.kbIds.length > 0)
@@ -172,8 +197,8 @@ onBeforeUnmount(() => {
           <span class="qa__badge qa__badge--answer">答</span>
           <div class="qa__body">
             <MarkdownView
-              v-if="answer"
-              :source="answer"
+              v-if="displayAnswer"
+              :source="displayAnswer"
               :streaming="answering"
               class="qa__answer"
             />
@@ -197,7 +222,6 @@ onBeforeUnmount(() => {
               :citations="citations"
               label="命中片段"
               compact
-              :initial="5"
             />
 
             <div v-if="answering" class="qa__stop">
