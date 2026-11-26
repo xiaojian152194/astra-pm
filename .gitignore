@@ -30,3 +30,6 @@ logs/
 *.trace.db
 .env
 .env.local
+
+# ---- 发布包 ----
+releases/
