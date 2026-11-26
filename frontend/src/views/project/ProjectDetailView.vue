@@ -243,55 +243,19 @@ const breadcrumbItems = computed(() => [
 /* 页签内容                                                            */
 /* ------------------------------------------------------------------ */
 
-const tabItems = computed<TabsProps['items']>(() => {
-  const id = projectId.value
-  // 显式读取 tab：切换页签时重建内容闭包，子组件才能收到新的 active / version
-  const current = tab.value
-  const versionToken = version.value
-  return [
-    {
-      key: 'board',
-      label: '看板',
-      content: () =>
-        h(TaskBoard, {
-          projectId: id,
-          version: versionToken,
-          active: current === 'board',
-          onOpen: openTask,
-          onCreate: openCreateFor,
-        }),
-    },
-    {
-      key: 'list',
-      label: '列表',
-      content: () =>
-        h(TaskListView, {
-          projectId: id,
-          version: versionToken,
-          active: current === 'list',
-          onOpen: openTask,
-        }),
-    },
-    {
-      key: 'gantt',
-      label: '甘特',
-      content: () =>
-        current === 'gantt'
-          ? h(TaskGantt, { projectId: id, version: versionToken, onOpen: openTask })
-          : null,
-    },
-    {
-      key: 'overview',
-      label: '概况',
-      content: () =>
-        h('div', { class: 'overview-stack' }, [
-          h(MilestonePanel, { projectId: id, version: versionToken, onChanged: reload }),
-          h(SprintPanel, { projectId: id, version: versionToken, onChanged: reload }),
-          h(WorklogPanel, { projectId: id, version: versionToken }),
-        ]),
-    },
-  ]
-})
+/**
+ * 页签只负责导航，内容用 v-if 显式渲染（放在 Tabs 外面）。
+ *
+ * 之前是把内容写成 Tabs items 的 content 函数，Tabs 会缓存每个 key 的内容，
+ * 父组件 version 自增后子组件拿不到新 props，新建/删除任务后看板不刷新，
+ * 必须手动刷新页面才看得到。改成显式渲染后，props 变更与重新挂载都变得可预期。
+ */
+const tabNavItems = computed<TabsProps['items']>(() => [
+  { key: 'board', label: '看板' },
+  { key: 'list', label: '列表' },
+  { key: 'gantt', label: '甘特' },
+  { key: 'overview', label: '概况' },
+])
 
 /* ------------------------------------------------------------------ */
 /* AI 拆解                                                             */
@@ -470,7 +434,34 @@ watch(projectId, () => {
         </aside>
 
         <main class="surface detail-main">
-          <a-tabs v-model:active-key="tab" :items="tabItems" class="detail-tabs" />
+          <a-tabs v-model:active-key="tab" :items="tabNavItems" class="detail-tabs" />
+
+          <div v-if="project" class="detail-tab-body">
+            <TaskBoard
+              v-if="tab === 'board'"
+              :project-id="projectId"
+              :version="version"
+              @open="openTask"
+              @create="openCreateFor"
+            />
+            <TaskListView
+              v-else-if="tab === 'list'"
+              :project-id="projectId"
+              :version="version"
+              @open="openTask"
+            />
+            <TaskGantt
+              v-else-if="tab === 'gantt'"
+              :project-id="projectId"
+              :version="version"
+              @open="openTask"
+            />
+            <div v-else class="overview-stack">
+              <MilestonePanel :project-id="projectId" :version="version" @changed="reload" />
+              <SprintPanel :project-id="projectId" :version="version" @changed="reload" />
+              <WorklogPanel :project-id="projectId" :version="version" />
+            </div>
+          </div>
         </main>
       </div>
 
@@ -792,6 +783,10 @@ watch(projectId, () => {
 :deep(.detail-tabs > .ant-tabs-nav .ant-tabs-tab) {
   font-size: 13.5px;
   padding: 10px 2px;
+}
+
+.detail-tab-body {
+  min-height: 420px;
 }
 
 .overview-stack {
