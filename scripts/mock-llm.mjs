@@ -4,8 +4,11 @@
 //   第 1 轮（未见 tool 消息）→ 返回 tool_calls: list_tasks
 //   第 2 轮（见到 tool 结果）→ 流式返回一段中文结论
 import http from 'node:http'
+import fs from 'node:fs'
+import path from 'node:path'
 
 const PORT = Number(process.env.PORT || 9911)
+const LOG = path.resolve('logs/mock-llm-paths.txt')
 
 function readBody(req) {
   return new Promise((resolve, reject) => {
@@ -19,15 +22,42 @@ function readBody(req) {
 }
 
 const server = http.createServer(async (req, res) => {
+  // 记录请求路径，便于验证 baseUrl 规范化（/v1 会不会重复、/api 会不会残留）
+  try {
+    fs.mkdirSync(path.dirname(LOG), { recursive: true })
+    fs.appendFileSync(LOG, `${req.method} ${req.url}\n`)
+  } catch { /* ignore */ }
+
   if (req.url === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' })
     res.end(JSON.stringify({ status: 'ok' }))
     return
   }
 
+  // OpenAI 兼容的模型列表
+  if (req.url.startsWith('/v1/models')) {
+    res.writeHead(200, { 'Content-Type': 'application/json' })
+    res.end(JSON.stringify({
+      object: 'list',
+      data: [
+        { id: 'mock-model', object: 'model', owned_by: 'mock' },
+        { id: 'gpt-oss:120b', object: 'model', owned_by: 'mock' },
+        { id: 'glm-5.3-flash', object: 'model', owned_by: 'mock' },
+      ],
+    }))
+    return
+  }
+
+  // Ollama 原生模型列表（只在 /v1/models 不可用时才会被访问到）
+  if (req.url.startsWith('/api/tags')) {
+    res.writeHead(200, { 'Content-Type': 'application/json' })
+    res.end(JSON.stringify({ models: [{ name: 'mock-model:latest' }, { name: 'qwen2.5:14b' }] }))
+    return
+  }
+
   if (!req.url.includes('/chat/completions')) {
     res.writeHead(404, { 'Content-Type': 'application/json' })
-    res.end(JSON.stringify({ error: { message: 'not found' } }))
+    res.end(JSON.stringify({ error: { message: 'not found: ' + req.url } }))
     return
   }
 

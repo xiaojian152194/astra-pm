@@ -58,6 +58,15 @@ public class AiController {
                 llmClient.baseUrl()));
     }
 
+    /**
+     * 可用模型列表：走 OpenAI 兼容的 /v1/models，Ollama 云与本地 Ollama 都支持，
+     * 设置页用它做下拉候选项（不需要先保存配置，读的是已保存的设置）。
+     */
+    @GetMapping("/models")
+    public ApiResponse<LlmClient.ModelList> models() {
+        return ApiResponse.ok(llmClient.listModels());
+    }
+
     // ==== 会话 ====
 
     @GetMapping("/conversations")

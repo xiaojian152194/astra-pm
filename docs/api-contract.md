@@ -146,6 +146,7 @@ CommentDto{id,taskId,authorId,authorName,authorColor,content,edited,createdAt}
 ## 6. AI
 
 - `GET /ai/config` → `{enabled,configured,model,baseUrl}`（不返回 key）
+- `GET /ai/models` → `{ok,models:[string],message}`（走 OpenAI 兼容 `/v1/models`，Ollama 云与本地同样支持；失败时 `ok=false` 并在 message 里说明原因）
 - `GET /ai/conversations` → `{id,title,projectId,updatedAt}[]`
 - `POST /ai/conversations` `{title?,projectId?}` → `{id,title,projectId,updatedAt}`
 - `DELETE /ai/conversations/{id}`

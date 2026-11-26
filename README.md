@@ -170,12 +170,20 @@ astra:
 | 用途 | base-url | model |
 | --- | --- | --- |
 | DeepSeek | `https://api.deepseek.com` | `deepseek-chat` |
+| **Ollama Cloud** | `https://ollama.com` | `gpt-oss:120b` / `gemma4:31b`（点「拉取模型」选） |
+| Ollama 本地 | `http://127.0.0.1:11434` | `qwen2.5:14b` |
 | 通义千问 | `https://dashscope.aliyuncs.com/compatible-mode` | `qwen-plus` |
 | 智谱 | `https://open.bigmodel.cn/api/paas/v4` | `glm-4-plus` |
-| 本地 Ollama | `http://127.0.0.1:11434` | `qwen2.5:14b` |
 | 私有 vLLM | `http://gpu-node:8000` | 你的模型名 |
 
 配好后在 `设置 → 模型 → 测试连接` 验证。
+
+**关于 Ollama**：本系统走的是它的 OpenAI 兼容端点（`/v1/chat/completions`），所以云和本地是同一套配置方式：
+
+- 云：Base URL 填 `https://ollama.com`，API Key 用 [ollama.com/settings/keys](https://ollama.com/settings/keys) 生成的 key（Bearer 认证）；
+- 本地：Base URL 填 `http://127.0.0.1:11434`，API Key 随便填（本地不校验）；
+- Base URL 写不写 `/v1`、`/api`、`/v1/chat/completions` 都行，后端会规范化，不会拼出 `/v1/v1`；
+- 模型名不用猜：设置页点「**拉取模型**」直接从 `/v1/models` 拉列表（云模型不需要 `ollama pull`，本地模型需要先 pull）。
 
 ### 5.2 接 WeKnora 知识库
 

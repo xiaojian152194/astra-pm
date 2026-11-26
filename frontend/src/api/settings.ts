@@ -49,6 +49,11 @@ export function getAiUsage(): Promise<AiUsage> {
   return http.get<AiUsage>('/ai/usage')
 }
 
+/** 可用模型列表（OpenAI 兼容 /v1/models，Ollama 云与本地 Ollama 同样支持） */
+export function fetchLlmModels(): Promise<{ ok: boolean; models: string[]; message: string }> {
+  return http.get<{ ok: boolean; models: string[]; message: string }>('/ai/models')
+}
+
 /** AI 生成周报，返回 Markdown 文本（报表页使用） */
 export function generateWeeklyReport(payload: WeeklyReportPayload): Promise<WeeklyReport> {
   return http.post<WeeklyReport>('/ai/weekly-report', {

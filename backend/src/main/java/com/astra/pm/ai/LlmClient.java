@@ -23,6 +23,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.Consumer;
@@ -122,10 +123,33 @@ public class LlmClient {
     }
 
     /**
-     * 端点规范化：baseUrl 可能带 /v1 也可能不带（Ollama 常是根路径），
-     * 若不以 /v1 结尾且不含 /v1/，补 /v1；已经指向 /chat 的直接用。
+     * 端点规范化：兼容几种常见的 baseUrl 写法。
+     *
+     * <ul>
+     *   <li>OpenAI / DeepSeek：{@code https://api.deepseek.com} → {@code .../v1/chat/completions}</li>
+     *   <li>Ollama 本地：{@code http://127.0.0.1:11434} → {@code .../v1/chat/completions}</li>
+     *   <li>Ollama 原生：{@code https://ollama.com/api} 或 {@code .../api/v1} → 去掉 /api 再补 /v1</li>
+     *   <li>已经写全的 {@code .../v1/chat/completions} 原样使用</li>
+     * </ul>
      */
     public String completionUrl() {
+        String b = normalizedBase();
+        if (b.endsWith("/chat/completions")) {
+            return b;
+        }
+        return v1Base(b) + "/chat/completions";
+    }
+
+    /** OpenAI 兼容的模型列表端点（Ollama 云同样支持 /v1/models）。 */
+    public String modelsUrl() {
+        String b = normalizedBase();
+        if (b.endsWith("/models")) {
+            return b;
+        }
+        return v1Base(b) + "/models";
+    }
+
+    private String normalizedBase() {
         String base = baseUrl();
         if (!notBlank(base)) {
             throw ApiException.upstream("模型未配置：请先在设置页填写 LLM Base URL");
@@ -134,13 +158,160 @@ public class LlmClient {
         while (b.endsWith("/")) {
             b = b.substring(0, b.length() - 1);
         }
-        if (b.endsWith("/chat/completions")) {
+        return b;
+    }
+
+    /** 把各种写法收敛成 {@code .../v1}。 */
+    private String v1Base(String b) {
+        // 先剥掉 Ollama 原生前缀：/api/v1、/api 本身以 /v1 结尾，必须先处理，
+        // 否则会被当成"已经是 OpenAI 的 /v1"而拼出 /api/v1/models
+        if (b.endsWith("/api/v1")) {
+            b = b.substring(0, b.length() - "/api/v1".length());
+        } else if (b.endsWith("/api")) {
+            b = b.substring(0, b.length() - "/api".length());
+        }
+        if (b.endsWith("/v1")) {
             return b;
         }
-        if (!b.endsWith("/v1") && !b.contains("/v1/")) {
-            b = b + "/v1";
+        if (b.contains("/v1/")) {
+            return b.substring(0, b.indexOf("/v1/") + 3);
         }
-        return b + "/chat/completions";
+        return b + "/v1";
+    }
+
+    /**
+     * 是否是 Ollama 系（本地 11434、ollama.com 云，或写了 /api 原生前缀）。
+     * 用于规避它不支持的请求字段。
+     */
+    public boolean isOllamaLike() {
+        String base;
+        try {
+            base = normalizedBase().toLowerCase(Locale.ROOT);
+        } catch (ApiException e) {
+            return false;
+        }
+        return base.contains("ollama.com")
+                || base.contains(":11434")
+                || base.endsWith("/api")
+                || base.endsWith("/api/v1");
+    }
+
+    /** 模型列表：/v1/models 拿不到时，对 Ollama 再试一次原生 /api/tags。 */
+    public ModelList listModels() {
+        String url;
+        try {
+            url = modelsUrl();
+        } catch (ApiException e) {
+            return new ModelList(false, List.of(), e.getMessage());
+        }
+        HttpResponse<String> response;
+        String key = settingService.get(SettingService.LLM_API_KEY);
+        try {
+            HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
+                    .timeout(Duration.ofSeconds(20))
+                    .header("Accept", "application/json")
+                    .GET();
+            if (notBlank(key)) {
+                builder.header("Authorization", "Bearer " + key.trim());
+            }
+            response = http.send(builder.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        } catch (IOException | InterruptedException e) {
+            if (e instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
+            return new ModelList(false, List.of(), "无法连接模型服务：" + safeMessage(e));
+        }
+        if (response.statusCode() / 100 != 2) {
+            if (isOllamaLike()) {
+                ModelList nativeList = listOllamaTags();
+                if (nativeList.ok()) {
+                    return nativeList;
+                }
+            }
+            return new ModelList(false, List.of(),
+                    "获取模型列表失败：HTTP " + response.statusCode() + " " + truncate(response.body(), 160));
+        }
+        List<String> ids = parseModelIds(response.body());
+        if (ids.isEmpty() && isOllamaLike()) {
+            ModelList nativeList = listOllamaTags();
+            if (nativeList.ok() && !nativeList.models().isEmpty()) {
+                return nativeList;
+            }
+        }
+        return new ModelList(true, ids, ids.isEmpty() ? "连接正常，但没有返回模型" : "共 " + ids.size() + " 个模型");
+    }
+
+    /** Ollama 原生 /api/tags */
+    private ModelList listOllamaTags() {
+        String base = normalizedBase();
+        if (base.endsWith("/v1")) {
+            base = base.substring(0, base.length() - 3);
+        }
+        if (base.endsWith("/api")) {
+            base = base.substring(0, base.length() - 4);
+        }
+        String url = base + "/api/tags";
+        try {
+            HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
+                    .timeout(Duration.ofSeconds(20))
+                    .header("Accept", "application/json")
+                    .GET();
+            String key = settingService.get(SettingService.LLM_API_KEY);
+            if (notBlank(key)) {
+                builder.header("Authorization", "Bearer " + key.trim());
+            }
+            HttpResponse<String> response = http.send(builder.build(),
+                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (response.statusCode() / 100 != 2) {
+                return new ModelList(false, List.of(), "HTTP " + response.statusCode());
+            }
+            List<String> ids = new ArrayList<>();
+            JsonNode root = objectMapper.readTree(response.body());
+            for (JsonNode node : root.path("models")) {
+                String name = textOf(node.get("name"));
+                if (notBlank(name)) {
+                    ids.add(name);
+                }
+            }
+            ids = distinctSorted(ids);
+            return new ModelList(true, ids, "共 " + ids.size() + " 个模型");
+        } catch (Exception e) {
+            return new ModelList(false, List.of(), safeMessage(e));
+        }
+    }
+
+    private List<String> parseModelIds(String body) {
+        List<String> ids = new ArrayList<>();
+        try {
+            JsonNode root = objectMapper.readTree(body);
+            for (JsonNode node : root.path("data")) {
+                String id = textOf(node.get("id"));
+                if (notBlank(id)) {
+                    ids.add(id);
+                }
+            }
+            if (ids.isEmpty()) {
+                for (JsonNode node : root.path("models")) {
+                    String name = textOf(node.get("name"));
+                    if (!notBlank(name)) {
+                        name = textOf(node.get("model"));
+                    }
+                    if (notBlank(name)) {
+                        ids.add(name);
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            // 解析失败按空列表处理
+        }
+        return distinctSorted(ids);
+    }
+
+    private List<String> distinctSorted(List<String> ids) {
+        return ids.stream().filter(LlmClient::notBlank).distinct().sorted().toList();
+    }
+
+    public record ModelList(boolean ok, List<String> models, String message) {
     }
 
     // ==== 非流式 ====
@@ -315,19 +486,57 @@ public class LlmClient {
 
     // ==== 连通性测试 ====
 
+    /**
+     * 连通性测试：优先拉一次模型列表（便宜、能顺带告诉用户有哪些模型），
+     * 拿不到（比如某些自建网关不实现 /v1/models）再退回一次极短对话。
+     */
     public PingResult ping() {
         long start = System.nanoTime();
         String model = null;
         try {
             model = model();
+        } catch (Exception ignored) {
+            // 未配置也照样往下走，让 listModels 给出明确提示
+        }
+        ModelList models = listModels();
+        long modelMs = (System.nanoTime() - start) / 1_000_000L;
+        if (models.ok()) {
+            String message = models.models().isEmpty()
+                    ? "连接成功"
+                    : "连接成功：可见 " + models.models().size() + " 个模型（"
+                    + preview(models.models()) + "）";
+            return new PingResult(true, message, modelMs, model);
+        }
+        // 401/403 说明 Key 有问题，没必要再打一次对话
+        String low = models.message() == null ? "" : models.message();
+        if (low.contains("401") || low.contains("403")) {
+            return new PingResult(false, low, modelMs, model);
+        }
+        long chatStart = System.nanoTime();
+        try {
             ChatResult result = chat(List.of(ChatMessage.user("ping")), List.of());
-            long ms = (System.nanoTime() - start) / 1_000_000L;
+            long ms = (System.nanoTime() - chatStart) / 1_000_000L;
             String sample = result.content() == null ? "" : result.content().trim();
             return new PingResult(true, sample.isEmpty() ? "连接成功" : "连接成功：" + truncate(sample, 80), ms, model);
         } catch (Exception e) {
-            long ms = (System.nanoTime() - start) / 1_000_000L;
+            long ms = (System.nanoTime() - chatStart) / 1_000_000L;
             return new PingResult(false, safeMessage(e), ms, model);
         }
+    }
+
+    private String preview(List<String> models) {
+        int limit = Math.min(models.size(), 3);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < limit; i++) {
+            if (i > 0) {
+                sb.append("、");
+            }
+            sb.append(models.get(i));
+        }
+        if (models.size() > limit) {
+            sb.append(" 等");
+        }
+        return sb.toString();
     }
 
     // ==== 内部实现 ====
@@ -370,7 +579,8 @@ public class LlmClient {
                     params.putObject("properties");
                 }
             }
-            root.put("tool_choice", "auto");
+            // 注意：不发 tool_choice —— OpenAI 缺省即 auto，而 Ollama 的兼容层不支持该字段，
+            // 发了反而可能 400。这里省略对两家都安全。
         }
 
         String json;

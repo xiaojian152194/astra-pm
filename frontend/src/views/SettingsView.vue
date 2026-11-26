@@ -38,6 +38,98 @@ const llmForm = ref({
   temperature: 0.3,
 })
 
+/** 常见服务商预设：选中后自动填 Base URL 与推荐模型，减少手写出错 */
+const llmPresets = [
+  {
+    value: 'deepseek',
+    label: 'DeepSeek',
+    baseUrl: 'https://api.deepseek.com',
+    model: 'deepseek-chat',
+    hint: 'OpenAI 兼容，国内直连',
+  },
+  {
+    value: 'ollama-cloud',
+    label: 'Ollama Cloud',
+    baseUrl: 'https://ollama.com',
+    model: 'gpt-oss:120b',
+    hint: '直连云模型，需要 API Key（Bearer）；模型名可点「拉取模型」获取',
+  },
+  {
+    value: 'dashscope',
+    label: '通义千问',
+    baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode',
+    model: 'qwen-plus',
+    hint: 'DashScope 的 OpenAI 兼容模式',
+  },
+  {
+    value: 'zhipu',
+    label: '智谱 GLM',
+    baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
+    model: 'glm-4-plus',
+    hint: '需要智谱开放平台的 API Key',
+  },
+  {
+    value: 'ollama-local',
+    label: 'Ollama 本地',
+    baseUrl: 'http://127.0.0.1:11434',
+    model: 'qwen2.5:14b',
+    hint: '本机或内网 Ollama，API Key 可随便填（本地不校验）',
+  },
+  {
+    value: 'custom',
+    label: '自定义（OpenAI 兼容）',
+    baseUrl: '',
+    model: '',
+    hint: '任何兼容 /v1/chat/completions 的网关',
+  },
+]
+
+const presetValue = ref<string>('custom')
+const presetHint = computed(
+  () => llmPresets.find((item) => item.value === presetValue.value)?.hint ?? '',
+)
+
+function applyPreset(value: string): void {
+  const preset = llmPresets.find((item) => item.value === value)
+  if (!preset) return
+  presetValue.value = value
+  if (preset.baseUrl) {
+    llmForm.value.baseUrl = preset.baseUrl
+  }
+  if (preset.model && !llmForm.value.model.trim()) {
+    llmForm.value.model = preset.model
+  }
+  modelOptions.value = []
+}
+
+/** 从 /ai/models 拉到的候选模型 */
+const modelOptions = ref<{ value: string; label: string }[]>([])
+const loadingModels = ref(false)
+
+async function loadLlmModels(): Promise<void> {
+  loadingModels.value = true
+  try {
+    const result = await settingsApi.fetchLlmModels()
+    if (!result.ok) {
+      modelOptions.value = []
+      message.warning(result.message || '没拿到模型列表，请确认已保存 Base URL 与 API Key')
+      return
+    }
+    modelOptions.value = (result.models ?? []).map((id) => ({ value: id, label: id }))
+    if (!modelOptions.value.length) {
+      message.info('服务端没有返回模型；可以直接手填模型名')
+    } else if (!llmForm.value.model.trim()) {
+      llmForm.value.model = modelOptions.value[0].value
+    } else {
+      message.success(`已拉取 ${modelOptions.value.length} 个模型，可在输入框下拉选择`)
+    }
+  } catch {
+    // 拦截器已提示
+  } finally {
+    loadingModels.value = false
+  }
+}
+
 const kbForm = ref({
   baseUrl: '',
   apiKey: '',
@@ -130,12 +222,21 @@ function applySettings(data: SettingsBundle): void {
   llmForm.value.model = data.llm?.model ?? ''
   llmForm.value.temperature = normalizeTemperature(data.llm?.temperature)
   llmForm.value.apiKey = ''
+  presetValue.value = detectPreset(llmForm.value.baseUrl)
   kbForm.value.baseUrl = data.weknora?.baseUrl ?? ''
   kbForm.value.apiKey = ''
   kbForm.value.apiKeyHeader = data.weknora?.apiKeyHeader || 'X-API-Key'
   webhookForm.value.url = data.webhook?.url ?? ''
   webhookForm.value.enabled = Boolean(data.webhook?.enabled)
   webhookForm.value.secret = ''
+}
+
+/** 根据已保存的 baseUrl 反推预设，避免打开页面时下拉框总是"自定义" */
+function detectPreset(baseUrl: string): string {
+  const base = (baseUrl || '').trim()
+  if (!base) return 'custom'
+  const hit = llmPresets.find((item) => item.baseUrl && base.startsWith(item.baseUrl))
+  return hit ? hit.value : 'custom'
 }
 
 async function loadSettings(): Promise<void> {
@@ -408,8 +509,20 @@ watch(
 
           <a-form layout="vertical" class="settings-form">
             <a-form-item
+              label="服务商预设"
+              :extra="presetHint || '选中后会自动填好 Base URL 与推荐模型，也可以选「自定义」自己填'"
+            >
+              <a-select
+                v-model:value="presetValue"
+                :options="llmPresets.map((p) => ({ value: p.value, label: p.label }))"
+                :disabled="!canWrite"
+                @change="applyPreset"
+              />
+            </a-form-item>
+
+            <a-form-item
               label="Base URL"
-              extra="OpenAI 兼容入口，例如 https://api.deepseek.com 或 http://127.0.0.1:11434/v1"
+              extra="OpenAI 兼容入口。Ollama 云填 https://ollama.com，本地填 http://127.0.0.1:11434；带不带 /v1、/api 都可以，后端会自动规范化"
             >
               <a-input
                 v-model:value="llmForm.baseUrl"
@@ -419,12 +532,19 @@ watch(
             </a-form-item>
 
             <div class="form-row">
-              <a-form-item label="模型名称" extra="例如 deepseek-chat / qwen-max / llama3.1">
-                <a-input
-                  v-model:value="llmForm.model"
-                  placeholder="deepseek-chat"
-                  :disabled="!canWrite"
-                />
+              <a-form-item label="模型名称" extra="可以手填，也可以点「拉取模型」从服务端读取可选列表">
+                <div class="model-row">
+                  <a-auto-complete
+                    v-model:value="llmForm.model"
+                    :options="modelOptions"
+                    :disabled="!canWrite"
+                    placeholder="deepseek-chat"
+                    class="model-row__input"
+                  />
+                  <a-button :disabled="!canWrite" :loading="loadingModels" @click="loadLlmModels">
+                    <ReloadOutlined /> 拉取模型
+                  </a-button>
+                </div>
               </a-form-item>
 
               <a-form-item label="API Key" extra="留空表示不修改已保存的密钥">
@@ -766,6 +886,17 @@ watch(
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 14px;
+}
+
+.model-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.model-row__input {
+  flex: 1;
+  min-width: 0;
 }
 
 .field-icon {
