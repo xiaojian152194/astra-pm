@@ -7,16 +7,25 @@ import { computed, ref } from 'vue'
 import { FileTextOutlined, LinkOutlined } from '@antdv-next/icons'
 import type { Citation } from '@/types/ai'
 
-const props = defineProps<{
-  citations: Citation[]
-  /** 标题前缀，AI 对话用「引用」、知识库问答用「命中片段」 */
-  label?: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    citations: Citation[]
+    /** 标题前缀，AI 对话用「引用」、知识库问答用「命中片段」 */
+    label?: string
+    /** 紧凑模式：单行列表 + 默认折叠，适合命中片段很多的场景 */
+    compact?: boolean
+    /** 紧凑模式下默认展示几条 */
+    initial?: number
+  }>(),
+  { label: '引用', compact: false, initial: 5 },
+)
 
 const open = ref(false)
 const active = ref<Citation | null>(null)
+const expanded = ref(false)
 
 const items = computed(() => props.citations.filter((item) => Boolean(item && (item.content || item.documentTitle))))
+const visible = computed(() => (props.compact && !expanded.value ? items.value.slice(0, props.initial) : items.value))
 const heading = computed(() => props.label || '引用')
 
 function scoreText(citation: Citation): string {
@@ -34,14 +43,34 @@ function openCitation(citation: Citation): void {
 </script>
 
 <template>
-  <div v-if="items.length" class="citation-list">
+  <div v-if="items.length" class="citation-list" :class="{ 'citation-list--compact': compact }">
     <div class="citation-list__head">
       <FileTextOutlined />
       <span>{{ heading }} {{ items.length }} 条</span>
-      <span class="citation-list__hint">点击查看全文片段</span>
+      <span class="citation-list__hint">{{ compact ? '点击查看全文' : '点击查看全文片段' }}</span>
     </div>
 
-    <div class="citation-list__grid">
+    <!-- 紧凑模式：每条一行，只显示文档名与相关度 -->
+    <ul v-if="compact" class="cite-rows">
+      <li v-for="(citation, index) in visible" :key="citation.chunkId || `${index}-${citation.documentTitle || ''}`">
+        <button type="button" class="cite-row" @click="openCitation(citation)">
+          <span class="cite-row__index">{{ index + 1 }}</span>
+          <span class="cite-row__title">{{ citation.documentTitle || '未命名文档' }}</span>
+          <span v-if="scoreText(citation)" class="cite-row__score">{{ scoreText(citation) }}</span>
+        </button>
+      </li>
+    </ul>
+
+    <button
+      v-if="compact && items.length > initial"
+      type="button"
+      class="cite-more"
+      @click="expanded = !expanded"
+    >
+      {{ expanded ? '收起' : `展开全部 ${items.length} 条` }}
+    </button>
+
+    <div v-if="!compact" class="citation-list__grid">
       <button
         v-for="(citation, index) in items"
         :key="citation.chunkId || `${index}-${citation.documentTitle || ''}`"
@@ -213,5 +242,87 @@ function openCitation(citation: Citation): void {
   margin-top: 14px;
   font-size: 11.5px;
   color: var(--astra-text-muted);
+}
+
+/* ---------- 紧凑模式：单行列表，命中很多时也不占地方 ---------- */
+.citation-list--compact {
+  margin-top: 8px;
+}
+
+.cite-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cite-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  min-width: 0;
+  transition: background 0.15s ease;
+}
+
+.cite-row:hover {
+  background: #f5f6fb;
+}
+
+.cite-row__index {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--astra-primary-soft);
+  color: var(--astra-primary);
+  font-size: 10px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cite-row__title {
+  flex: 1;
+  min-width: 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--astra-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cite-row__score {
+  flex: 0 0 auto;
+  font-size: 10px;
+  color: var(--astra-text-muted);
+  background: #f4f5fa;
+  border-radius: 999px;
+  padding: 0 6px;
+  line-height: 16px;
+}
+
+.cite-more {
+  margin-top: 4px;
+  padding: 2px 6px;
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-size: 11px;
+  color: var(--astra-primary);
+}
+
+.cite-more:hover {
+  text-decoration: underline;
 }
 </style>

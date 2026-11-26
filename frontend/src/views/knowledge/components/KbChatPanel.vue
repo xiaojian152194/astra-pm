@@ -192,7 +192,13 @@ onBeforeUnmount(() => {
               </template>
             </a-alert>
 
-            <CitationList v-if="citations.length" :citations="citations" label="命中片段" />
+            <CitationList
+              v-if="citations.length"
+              :citations="citations"
+              label="命中片段"
+              compact
+              :initial="5"
+            />
 
             <div v-if="answering" class="qa__stop">
               <a-button size="small" @click="stop"><StopOutlined /> 停止</a-button>
