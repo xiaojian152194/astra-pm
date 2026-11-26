@@ -1,14 +1,15 @@
 <script setup lang="ts">
 /**
- * 知识库页：左侧知识库列表 + 绑定管理，右侧文档表（上传 / 解析轮询 / 删除）+ RAG 问答。
+ * 知识库页：左侧知识库列表 + 绑定管理，右侧以 RAG 问答为主（文档放到抽屉里只读查看）。
  *
+ * 文档的上传与解析在 WeKnora 后台完成，本页只负责展示状态；
  * 降级路径：/kb/health 的 connected=false（或知识库列表 502）时整页切到「未连接」空态，
  * 只保留「去设置 / 重新检查」，避免用户在坏掉的界面上反复点。
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { message, Modal } from 'antdv-next'
-import { ReloadOutlined } from '@antdv-next/icons'
+import { FileTextOutlined, ReloadOutlined } from '@antdv-next/icons'
 import KbSidebar from './knowledge/components/KbSidebar.vue'
 import DocumentTable from './knowledge/components/DocumentTable.vue'
 import KbChatPanel from './knowledge/components/KbChatPanel.vue'
@@ -36,8 +37,9 @@ const activeKbId = ref<string | null>(null)
 
 const documents = ref<KbDocument[]>([])
 const documentsLoading = ref(false)
-const uploading = ref(false)
 const creating = ref(false)
+/** 文档抽屉：默认收起，把主区域留给问答 */
+const docsOpen = ref(false)
 
 const bindings = ref<KbBinding[]>([])
 const projects = ref<ProjectDto[]>([])
@@ -212,21 +214,6 @@ async function handleCreate(name: string, description: string): Promise<void> {
   }
 }
 
-async function handleUpload(file: File): Promise<unknown> {
-  const kbId = activeKbId.value
-  if (!kbId) throw new Error('请先选择左侧的知识库')
-  uploading.value = true
-  try {
-    const document = await kbApi.uploadDocument(kbId, file)
-    message.success(`《${file.name}》已上传，等待解析`)
-    await loadDocuments(kbId, true)
-    startPolling()
-    return document
-  } finally {
-    uploading.value = false
-  }
-}
-
 function handleDelete(document: KbDocument): void {
   const kbId = activeKbId.value
   if (!kbId) return
@@ -379,19 +366,41 @@ onBeforeUnmount(stopPolling)
       />
 
       <section class="kb-main">
-        <DocumentTable
-          :kb-id="activeKbId"
-          :documents="documents"
-          :loading="documentsLoading"
-          :uploading="uploading"
-          :upload-file="handleUpload"
-          @delete="handleDelete"
-          @refresh="refreshDocuments"
-        />
+        <div class="kb-toolbar">
+          <div class="kb-toolbar__info">
+            <strong>{{ activeBase?.name || '未选择知识库' }}</strong>
+            <span class="kb-toolbar__meta">
+              {{ documents.length }} 篇文档 · 上传与解析在 WeKnora 后台完成
+            </span>
+          </div>
+          <a-space>
+            <a-button size="small" :loading="documentsLoading" @click="refreshDocuments">
+              <ReloadOutlined /> 刷新
+            </a-button>
+            <a-button size="small" @click="docsOpen = true">
+              <FileTextOutlined /> 查看文档
+            </a-button>
+          </a-space>
+        </div>
 
         <KbChatPanel :kb-ids="chatKbIds" :kb-name="activeBase?.name" />
       </section>
     </div>
+
+    <a-drawer
+      v-model:open="docsOpen"
+      :title="`知识库文档${activeBase?.name ? ' · ' + activeBase.name : ''}`"
+      size="large"
+      destroy-on-hidden
+    >
+      <DocumentTable
+        :kb-id="activeKbId"
+        :documents="documents"
+        :loading="documentsLoading"
+        @delete="handleDelete"
+        @refresh="refreshDocuments"
+      />
+    </a-drawer>
 
     <a-modal
       v-model:open="bindOpen"
@@ -475,6 +484,39 @@ onBeforeUnmount(stopPolling)
   display: flex;
   flex-direction: column;
   background: #fff;
+}
+
+/* 顶部细条工具栏：只放知识库名与文档入口，把高度让给问答区 */
+.kb-toolbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--astra-border);
+  flex-wrap: wrap;
+}
+
+.kb-toolbar__info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.kb-toolbar__info strong {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--astra-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kb-toolbar__meta {
+  font-size: 11.5px;
+  color: var(--astra-text-muted);
 }
 
 .bind-form {

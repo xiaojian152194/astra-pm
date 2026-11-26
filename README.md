@@ -40,7 +40,8 @@ Astra PM 把三者合成一条链路：
 - AI 用量审计（token / 耗时 / 成功率）
 
 **知识库**
-- WeKnora 适配：知识库列表/创建、文档上传与解析状态、语义检索、RAG 问答（SSE）
+- WeKnora 适配：知识库列表/创建、文档列表与解析状态（**只读**）、语义检索、RAG 问答（SSE，Markdown 渲染 + chunk 级引用）
+- 文档的**上传与解析统一在 WeKnora 后台**完成，本系统不再重复实现上传入口
 - 项目级绑定，API Key 只在服务端
 
 **平台**
@@ -208,7 +209,8 @@ docker run -d --name weknora -p 81:8080 \
 | 设置页点「测试连接」失败 | 现在是用**带鉴权地拉一次知识库列表**做探活，会明确区分 401（Key 无效）/ 403（能力不足）/ 404（路径不对）/ 连接失败 |
 | PM 跑在 Docker 里，填 `127.0.0.1:81` 连不上 | 容器里的 `127.0.0.1` 是容器自己；改用服务器**内网 IP** 或 `host.docker.internal`（Linux 需 `--add-host=host.docker.internal:host-gateway`） |
 | 检索/问答有结果但回答很短、报 "hit the model's per-response output limit" | 这是 WeKnora 侧模型输出长度限制，去 WeKnora 的模型配置里把 `max_tokens` 调大 |
-| 知识库列表能看到但文档一直是 pending | 文档还在解析，页面每 3 秒轮询一次；解析失败会显示 failed |
+| 知识库列表能看到但文档一直是 pending | 文档还在解析；解析中的文档页面会每 3 秒自动刷新一次状态，失败会显示 failed |
+| 想加文档 / 删文档 | 在 **WeKnora 后台**上传与解析，本系统只读展示；页面右侧「查看文档」可看解析状态与引用来源 |
 
 对接细节（含真实响应样例与坑位）见 [`docs/weknora-api-spec.md`](docs/weknora-api-spec.md)。
 

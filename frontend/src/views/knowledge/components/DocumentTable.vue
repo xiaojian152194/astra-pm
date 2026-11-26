@@ -6,8 +6,8 @@
  * 这样上传完成后父级可以直接触发解析状态轮询。
  */
 import { computed, h } from 'vue'
-import { Button, Tag, type TableColumnsType, type UploadProps } from 'antdv-next'
-import { InboxOutlined, ReloadOutlined } from '@antdv-next/icons'
+import { Button, Tag, type TableColumnsType } from 'antdv-next'
+import { ReloadOutlined } from '@antdv-next/icons'
 import dayjs from 'dayjs'
 import { isParsingStatus, type KbDocument } from '@/types/kb'
 
@@ -15,9 +15,6 @@ const props = defineProps<{
   kbId: string | null
   documents: KbDocument[]
   loading?: boolean
-  uploading?: boolean
-  /** 上传单个文件（父级负责调 /kb/knowledge-bases/{kbId}/documents 并刷新） */
-  uploadFile: (file: File) => Promise<unknown>
 }>()
 
 const emit = defineEmits<{
@@ -112,28 +109,6 @@ const columns = computed<TableColumnsType<KbDocument>>(() => [
       ),
   },
 ])
-
-function toFile(raw: unknown): File | null {
-  if (raw instanceof File) return raw
-  if (raw instanceof Blob) return new File([raw], `upload-${Date.now()}.bin`)
-  return null
-}
-
-const customRequest: NonNullable<UploadProps['customRequest']> = (options) => {
-  const file = toFile(options.file as unknown)
-  if (!file) {
-    options.onError?.(new Error('无法识别的文件') as unknown as ProgressEvent)
-    return
-  }
-  props
-    .uploadFile(file)
-    .then(() => {
-      options.onSuccess?.({})
-    })
-    .catch((error: unknown) => {
-      options.onError?.(error as ProgressEvent)
-    })
-}
 </script>
 
 <template>
@@ -152,21 +127,9 @@ const customRequest: NonNullable<UploadProps['customRequest']> = (options) => {
     </div>
 
     <div class="doc-panel__body">
-      <a-upload-dragger
-        v-if="kbId"
-        class="doc-upload"
-        :custom-request="customRequest"
-        :show-upload-list="false"
-        :multiple="true"
-        :disabled="uploading"
-        accept=".pdf,.doc,.docx,.txt,.md,.markdown,.ppt,.pptx,.xls,.xlsx,.csv"
-      >
-        <p class="ant-upload-drag-icon doc-upload__icon"><InboxOutlined /></p>
-        <p class="doc-upload__title">把文件拖到这里，或点击选择</p>
-        <p class="doc-upload__hint">
-          支持 PDF / Word / Markdown / TXT / PPT / Excel；上传后会自动排队解析，状态实时刷新
-        </p>
-      </a-upload-dragger>
+      <p class="doc-hint">
+        文档的<b>上传与解析在 WeKnora 后台</b>完成；这里只做查看，解析中的文档会自动刷新状态。
+      </p>
 
       <a-spin :spinning="loading" size="small">
         <a-table
@@ -181,7 +144,7 @@ const customRequest: NonNullable<UploadProps['customRequest']> = (options) => {
         <a-empty
           v-else
           class="doc-empty"
-          :description="kbId ? '这个知识库还没有文档，先上传一份吧' : '先选择左侧的知识库'"
+          :description="kbId ? '这个知识库还没有文档，去 WeKnora 后台上传吧' : '先选择左侧的知识库'"
         />
       </a-spin>
     </div>
@@ -197,6 +160,22 @@ const customRequest: NonNullable<UploadProps['customRequest']> = (options) => {
   padding: 14px 20px 4px;
   gap: 10px;
   overflow: hidden;
+}
+
+.doc-hint {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #f8f9fe;
+  border: 1px dashed var(--astra-border);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--astra-text-muted);
+}
+
+.doc-hint b {
+  color: var(--astra-text-secondary);
+  font-weight: 600;
 }
 
 .doc-panel__head {
@@ -249,40 +228,11 @@ const customRequest: NonNullable<UploadProps['customRequest']> = (options) => {
   padding-bottom: 10px;
 }
 
-.doc-upload :deep(.ant-upload-drag) {
-  border-radius: 12px;
-  border-color: #dfe3f4;
-  background: #fafbff;
-  transition: border-color 0.16s ease, background 0.16s ease;
-}
 
-.doc-upload :deep(.ant-upload-drag:hover) {
-  border-color: #c3caf0;
-  background: #f6f7ff;
-}
 
-.doc-upload :deep(.ant-upload-btn) {
-  padding: 14px 12px !important;
-}
 
-.doc-upload__icon {
-  font-size: 24px !important;
-  color: var(--astra-primary) !important;
-  margin-bottom: 2px !important;
-}
 
-.doc-upload__title {
-  margin: 0 0 2px;
-  font-size: 13px;
-  font-weight: 550;
-  color: var(--astra-text);
-}
 
-.doc-upload__hint {
-  margin: 0;
-  font-size: 11.5px;
-  color: var(--astra-text-muted);
-}
 
 .doc-empty {
   padding: 26px 0;

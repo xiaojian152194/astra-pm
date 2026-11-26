@@ -8,6 +8,7 @@ import { useRouter } from 'vue-router'
 import { message } from 'antdv-next'
 import { LoadingOutlined, SendOutlined, StopOutlined } from '@antdv-next/icons'
 import CitationList from '@/views/ai/components/CitationList.vue'
+import MarkdownView from '@/components/MarkdownView.vue'
 import * as kbApi from '@/api/kb'
 import type { Citation } from '@/types/ai'
 import { toCitation, type KbCitationEvent } from '@/types/kb'
@@ -170,7 +171,12 @@ onBeforeUnmount(() => {
         <div class="qa qa--answer">
           <span class="qa__badge qa__badge--answer">答</span>
           <div class="qa__body">
-            <p v-if="answer" class="qa__answer">{{ answer }}<span v-if="answering" class="qa__caret"></span></p>
+            <MarkdownView
+              v-if="answer"
+              :source="answer"
+              :streaming="answering"
+              class="qa__answer"
+            />
             <p v-else-if="answering" class="qa__thinking"><LoadingOutlined spin /> 正在检索片段并生成答案…</p>
 
             <a-alert
@@ -215,12 +221,12 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .kb-chat {
-  flex: 0 0 46%;
-  min-height: 300px;
+  /* 知识库页的主区域：问答占满剩余高度，文档挪到抽屉里 */
+  flex: 1 1 auto;
+  min-height: 320px;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  border-top: 1px solid var(--astra-border);
   background: #fff;
 }
 
