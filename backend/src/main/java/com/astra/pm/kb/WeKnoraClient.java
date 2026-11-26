@@ -99,45 +99,63 @@ public class WeKnoraClient {
 
     // ------------------------------------------------------------------ 健康检查
 
+    /**
+     * 连通性检查。
+     *
+     * <p>不能用站点根 {@code /health}：新版 WeKnora 的根路径由前端接管，返回的是 index.html，
+     * 看起来 200 其实是 SPA 页面（线上实测）。这里改成带鉴权地拉一次知识库列表，
+     * 既能验网络，也能验 Key 与路径，报错还能区分 401 / 403 / 404。</p>
+     */
     public Health health() {
         String baseUrl;
-        String root;
         try {
             baseUrl = configuredBase();
-            root = toSiteRoot(baseUrl);
         } catch (ApiException e) {
             return new Health(false, e.getMessage(), "", 0L);
         }
+        String apiKey = settingService.get(SettingService.WEKNORA_API_KEY);
+        if (apiKey == null || apiKey.isBlank()) {
+            return new Health(false, "未配置 WeKnora API Key：请在「设置 → 知识库」填写", baseUrl, 0L);
+        }
         long start = System.nanoTime();
         try {
-            HttpRequest request = HttpRequest.newBuilder(URI.create(root + "/health"))
-                    .timeout(timeout)
-                    .header("Accept", "application/json")
-                    .GET()
-                    .build();
-            HttpResponse<String> response = httpClient.send(request,
-                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            Exchange exchange = send("GET", apiBase() + "/knowledge-bases", null, null);
             long ms = elapsedMs(start);
-            if (response.statusCode() / 100 != 2) {
-                return new Health(false, "WeKnora 健康检查失败：HTTP " + response.statusCode(), baseUrl, ms);
+            int status = exchange.status();
+            JsonNode root = exchange.root();
+            if (status == 401) {
+                return new Health(false, "API Key 未通过认证（401）：确认 Key 未过期、且属于该 WeKnora 空间",
+                        baseUrl, ms);
             }
-            JsonNode node = parse(response.body());
-            boolean ok = node != null
-                    && ("ok".equalsIgnoreCase(node.path("status").asText("")) || node.path("success").asBoolean(false));
-            return new Health(ok,
-                    ok ? "已连接 WeKnora" : "WeKnora 健康检查返回异常：" + abbreviate(response.body()),
-                    baseUrl, ms);
-        } catch (IOException e) {
-            String detail = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-            if (detail.contains("Connection refused") || detail.contains("ConnectException")) {
-                detail = "连接被拒绝，请确认 WeKnora 已启动且端口正确";
+            if (status == 403) {
+                return new Health(false, "API Key 权限不足（403）：需要 retrieve / ingest / chat 能力",
+                        baseUrl, ms);
             }
-            return new Health(false, "无法连接 WeKnora（" + baseUrl + "）：" + detail, baseUrl, elapsedMs(start));
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return new Health(false, "WeKnora 健康检查被中断", baseUrl, elapsedMs(start));
-        } catch (IllegalArgumentException e) {
-            return new Health(false, "WeKnora 地址无效：" + e.getMessage(), baseUrl, elapsedMs(start));
+            if (status == 404) {
+                return new Health(false, "接口不存在（404）：baseUrl 需要包含 " + apiPrefix
+                        + "，例如 http://host:81" + apiPrefix, baseUrl, ms);
+            }
+            if (status / 100 != 2) {
+                return new Health(false, "WeKnora 返回 HTTP " + status + "：" + errorMessage(root, "未知错误"),
+                        baseUrl, ms);
+            }
+            if (root != null && root.has("success") && !root.path("success").asBoolean(true)) {
+                return new Health(false, "WeKnora 返回失败：" + errorMessage(root, "未知错误"), baseUrl, ms);
+            }
+            int count = toKbInfos(root == null ? null : root.get("data")).size();
+            return new Health(true, "已连接 WeKnora · 可见 " + count + " 个知识库", baseUrl, ms);
+        } catch (ApiException e) {
+            String message = e.getMessage() == null ? "连接失败" : e.getMessage();
+            if (message.contains("无法连接") || message.contains("ConnectException")
+                    || message.contains("timed out") || message.contains("timed out")) {
+                if (baseUrl.contains("127.0.0.1") || baseUrl.contains("localhost")) {
+                    message += "（如果 PM 跑在 Docker 里，127.0.0.1 指的是容器自己，"
+                            + "请改成宿主机内网 IP 或 host.docker.internal）";
+                } else {
+                    message += "（确认端口可访问、安全组与防火墙已放行）";
+                }
+            }
+            return new Health(false, message, baseUrl, elapsedMs(start));
         }
     }
 
@@ -380,7 +398,8 @@ public class WeKnoraClient {
                     HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             return new Exchange(response.statusCode(), parse(response.body()));
         } catch (IOException e) {
-            throw ApiException.upstream("无法连接 WeKnora：" + e.getMessage());
+            String detail = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            throw ApiException.upstream("无法连接 WeKnora：" + detail + "（" + url + "）");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw ApiException.upstream("WeKnora 请求被中断");
@@ -437,15 +456,6 @@ public class WeKnoraClient {
         return base.toLowerCase(Locale.ROOT).endsWith(apiPrefix.toLowerCase(Locale.ROOT))
                 ? base
                 : base + apiPrefix;
-    }
-
-    /** /health 在站点根，不在 /api/v1 下，所以这里把前缀剥掉。 */
-    private String toSiteRoot(String base) {
-        if (base.toLowerCase(Locale.ROOT).endsWith(apiPrefix.toLowerCase(Locale.ROOT))) {
-            String root = base.substring(0, base.length() - apiPrefix.length());
-            return root.isBlank() ? base : root;
-        }
-        return base;
     }
 
     private static String stripTrailingSlash(String value) {

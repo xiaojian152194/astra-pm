@@ -179,20 +179,30 @@ astra:
 
 ### 5.2 接 WeKnora 知识库
 
-本系统默认占用 **8080**，而 WeKnora 官方镜像也默认 8080，同机部署请映射到 8081：
+本系统默认占用 **8080**，而 WeKnora 官方镜像也默认 8080，同机部署请映射到别的端口（示例用 81/8081）：
 
 ```bash
-docker run -d --name weknora -p 8081:8080 \
+docker run -d --name weknora -p 81:8080 \
   -v $PWD/weknora-data:/app/data \
   wechatopenai/weknora-app:latest
 ```
 
 然后在 `设置 → 知识库` 填：
 
-- Base URL：`http://127.0.0.1:8081`（后端会自动补 `/api/v1`）
-- API Key：WeKnora 后台「API Key」页创建，能力需包含 `retrieve`（检索）+ `ingest`（上传）+ `chat`（问答）
+- **Base URL**：`http://服务器IP:81/api/v1`（带不带 `/api/v1` 都行，后端会自动补齐，不会重复拼）
+- **API Key**：WeKnora 后台「API Key」页创建，能力需包含 `retrieve`（检索）+ `ingest`（上传）+ `chat`（问答）
+- **Key 请求头**：默认 `X-API-Key`，除非你改过 WeKnora 的配置
 
-对接细节（真实取证过，含坑位说明）见 [`docs/weknora-api-spec.md`](docs/weknora-api-spec.md)。
+几个容易踩的点：
+
+| 现象 | 原因 / 处理 |
+| --- | --- |
+| 设置页点「测试连接」失败 | 现在是用**带鉴权地拉一次知识库列表**做探活，会明确区分 401（Key 无效）/ 403（能力不足）/ 404（路径不对）/ 连接失败 |
+| PM 跑在 Docker 里，填 `127.0.0.1:81` 连不上 | 容器里的 `127.0.0.1` 是容器自己；改用服务器**内网 IP** 或 `host.docker.internal`（Linux 需 `--add-host=host.docker.internal:host-gateway`） |
+| 检索/问答有结果但回答很短、报 "hit the model's per-response output limit" | 这是 WeKnora 侧模型输出长度限制，去 WeKnora 的模型配置里把 `max_tokens` 调大 |
+| 知识库列表能看到但文档一直是 pending | 文档还在解析，页面每 3 秒轮询一次；解析失败会显示 failed |
+
+对接细节（含真实响应样例与坑位）见 [`docs/weknora-api-spec.md`](docs/weknora-api-spec.md)。
 
 ### 5.3 切 PostgreSQL
 

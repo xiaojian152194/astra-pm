@@ -248,3 +248,54 @@ export class WeknoraClient {
 | S5 认证（login/refresh）· S6 路由与 CORS 源码 | https://raw.githubusercontent.com/Tencent/WeKnora/main/website-docs/04-api/02-api-auth.md · https://raw.githubusercontent.com/Tencent/WeKnora/main/internal/router/router.go |
 | S7 安装部署（端口/compose/离线）· S8 官方 TS 客户端（SSE 解析） | https://raw.githubusercontent.com/Tencent/WeKnora/main/website-docs/01-getting-started/02-installation.md · https://raw.githubusercontent.com/Tencent/WeKnora/main/packages/dsh-weknora/src/client.ts |
 | 目录索引 | https://api.github.com/repos/Tencent/WeKnora/contents/website-docs/04-api |
+
+---
+
+## 13. 实测校正（2026-11，对接 WeKnora v0.9.x 线上实例）
+
+以下结论来自对真实部署实例（`http://<host>:81/api/v1`）的抓包与调用，**与文档描述有出入的以本节为准**。
+
+### 13.1 站点根 `/health` 不能用来探活
+
+`GET /health` 返回 **HTTP 200 + 前端 index.html**（新版 WeKnora 的根路径由 Web UI 接管），
+只看状态码会误判为"已连接"，按 JSON 解析则永远失败。
+
+正确做法：用**带鉴权**的 `GET /api/v1/knowledge-bases` 探活，一次请求同时验证网络、Key 与路径：
+
+| 返回 | 含义 |
+| --- | --- |
+| 200 + `{"success":true,"data":[...]}` | 正常，`data.length` 即可见知识库数 |
+| 401 `{"error":"Unauthorized: missing authentication"}` | 没带 Key / Key 无效 |
+| 403 | Key 有效但能力不足（缺 retrieve / ingest / chat） |
+| 404 | baseUrl 少了 `/api/v1` |
+
+### 13.2 响应包字段顺序不固定
+
+`{"data":..., "success":true}` 与 `{"success":true,"data":...}` 都出现过，解析必须按字段名取，不能依赖顺序。
+列表接口另外可能带 `meta`（如检索的 `meta.rerank`）。
+
+### 13.3 流式问答（`POST /knowledge-chat/{session_id}`）真实帧序列
+
+帧格式为 `event:message` + 单行 `data:{...}`（冒号后无空格），`data` 里靠 `response_type` 区分：
+
+```
+agent_query → tool_call(query_understand) → tool_result → tool_call(knowledge_search)
+→ tool_result → references → thinking… → answer… → complete
+```
+
+- 只有 `answer` 的 `content` 是增量正文，需要拼接；
+- `references` 帧的知识库引用在**顶层 `knowledge_references`**（`data.references` 里也有一份）；
+- `complete` 是唯一正常结束标记，`done:true` 在 `agent_query` 帧也会出现，**不能用 done 判结束**；
+- `thinking` / `tool_call` / `tool_result` 不建议直接透传给终端用户。
+
+### 13.4 其它实测值
+
+- `POST /sessions` 返回 **201**，会话 id 在 `data.id`；
+- `POST /knowledge-search` 用 `match_count` 控制条数，命中项含 `content` / `score` / `knowledge_id` / `knowledge_title` / `id`（chunk id）；
+- `GET /knowledge-bases/{id}/knowledge?page=1&page_size=100` 返回 `{"data":[...]}`，文档状态字段为 `parse_status`（`completed` 表示可检索）；
+- 知识库对象里 `knowledge_count` 才是文档数（不是 `document_count`）。
+
+### 13.5 回答被截断
+
+若 `answer` 帧出现 `Sorry, this answer hit the model's per-response output limit…`，
+说明 WeKnora 侧模型的 `max_tokens` 太小，与本系统无关，去 WeKnora 的模型配置调大即可。
