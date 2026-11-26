@@ -113,8 +113,12 @@ function handleMenuClick(info: MenuInfo): void {
 function handleWorkspaceSelect(info: MenuInfo): void {
   const id = Number(info.key)
   if (!Number.isFinite(id) || id === workspaceStore.currentId) return
-  void workspaceStore.switchTo(id)
-  message.success(`已切换到「${workspaceStore.currentName}」`)
+  const name = workspaceStore.workspaces.find((item) => item.id === id)?.name
+  // 工作区是数据边界：先写死当前工作区，再整页刷新，
+  // 避免上一个工作区的列表、筛选条件、打开的抽屉等残留
+  workspaceStore.setCurrent(id)
+  message.success(`正在切换到「${name ?? id}」…`)
+  window.setTimeout(() => window.location.reload(), 120)
 }
 
 function handleUserMenu(info: MenuInfo): void {

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, h, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
 import { message, Modal, Tag, type FormInstance, type TableProps } from 'antdv-next'
 import { PlusOutlined, ReloadOutlined, SafetyCertificateOutlined } from '@antdv-next/icons'
 import { useAuthStore } from '@/stores/auth'
@@ -8,7 +7,6 @@ import { useWorkspaceStore } from '@/stores/workspace'
 import * as adminApi from '@/api/admin'
 import type { AdminUserDto, AdminWorkspaceDto } from '@/types/admin'
 
-const router = useRouter()
 const auth = useAuthStore()
 const workspaceStore = useWorkspaceStore()
 
@@ -161,12 +159,9 @@ async function enterWorkspace(record: AdminWorkspaceDto): Promise<void> {
     message.warning('已归档的工作区不能进入，请先恢复')
     return
   }
-  try {
-    await workspaceStore.switchTo(record.id)
-    await router.push('/projects')
-  } catch {
-    // 切换失败时拦截器已提示
-  }
+  // 整页跳转（不是 router.push）：换工作区等于换数据边界，所有页面状态都要重建
+  workspaceStore.setCurrent(record.id)
+  window.location.assign('/projects')
 }
 
 function toggleArchived(record: AdminWorkspaceDto): void {
