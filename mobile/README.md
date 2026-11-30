@@ -52,6 +52,36 @@ npm run dev          # http://127.0.0.1:5174
 
    然后 `npm run cap:android`（或 `cap:ios`），App 内就是热更新的 Vite 页面。
 
+## 连线上后端（已在 117.73.22.90 验证）
+
+```powershell
+$env:VITE_API_BASE_URL="http://117.73.22.90:8080/api"
+npm run build
+npx cap sync
+```
+
+构建产物里会写死这个地址（在 `dist/assets/index-*.js` 里能搜到），所以：
+
+- 换后端地址要重新 build；
+- 生产换 HTTPS 后记得同步改这里，并删掉 Android 的 `usesCleartextTraffic` 与 iOS 的 ATS 例外。
+
+### 用手机浏览器验证（不需要 Android Studio）
+
+```bash
+# 本地
+scp -r mobile/dist root@117.73.22.90:/tmp/mobile-dist
+# 服务器
+sudo mkdir -p /usr/share/nginx/html/mobile
+sudo cp -r /tmp/mobile-dist/* /usr/share/nginx/html/mobile/
+```
+
+手机浏览器打开 `http://117.73.22.90:8080/mobile/` 即可：hash 路由 + 相对资源路径，放在子目录下也能正常跑。
+
+### 装成 App
+
+- Android：`npm run cap:android` → Android Studio 里 Run；或 `cd android && ./gradlew assembleDebug`（需 JDK 17 + SDK 35）。
+- iOS：`npm run cap:ios`，需要 macOS + Xcode。
+
 ## 打包
 
 ### 生产构建
