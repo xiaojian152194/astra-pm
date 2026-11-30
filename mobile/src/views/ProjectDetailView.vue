@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { message } from '@antdv-next/mobile'
 import * as api from '@/api'
 import type { BoardColumn, ProjectDetail, TaskDto, TaskStatus } from '@/types'
 
@@ -11,6 +12,43 @@ const projectId = computed(() => Number(route.params.id))
 const detail = ref<ProjectDetail | null>(null)
 const columns = ref<BoardColumn[]>([])
 const mode = ref<'board' | 'list'>('list')
+const createOpen = ref(false)
+const creating = ref(false)
+const newTask = ref({
+  title: '',
+  priority: 'MEDIUM' as 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT',
+  status: 'TODO' as TaskStatus,
+})
+const priorities: Array<{ key: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT'; label: string }> = [
+  { key: 'LOW', label: '低' },
+  { key: 'MEDIUM', label: '中' },
+  { key: 'HIGH', label: '高' },
+  { key: 'URGENT', label: '紧急' },
+]
+
+async function submitCreate(): Promise<void> {
+  const title = newTask.value.title.trim()
+  if (!title) {
+    message.warning('请先填写任务标题')
+    return
+  }
+  creating.value = true
+  try {
+    await api.createTask(projectId.value, {
+      title,
+      priority: newTask.value.priority,
+      status: newTask.value.status,
+    })
+    message.success('任务已创建')
+    createOpen.value = false
+    newTask.value = { title: '', priority: 'MEDIUM', status: 'TODO' }
+    await load()
+  } catch {
+    /* 拦截器已提示 */
+  } finally {
+    creating.value = false
+  }
+}
 const loading = ref(true)
 
 const STATUS_ORDER: Array<{ key: TaskStatus; label: string }> = [
@@ -152,10 +190,101 @@ onMounted(load)
         </div>
       </section>
     </template>
+
+    <button type="button" class="fab" @click="createOpen = true">＋</button>
+
+    <am-popup v-model:open="createOpen" position="bottom" round>
+      <div class="create">
+        <h3 class="create__title">新建任务</h3>
+        <am-input v-model:value="newTask.title" placeholder="任务标题" clearable />
+        <p class="create__label">优先级</p>
+        <div class="create__row">
+          <button
+            v-for="item in priorities"
+            :key="item.key"
+            type="button"
+            class="pill"
+            :class="{ 'pill--active': newTask.priority === item.key }"
+            @click="newTask.priority = item.key"
+          >
+            {{ item.label }}
+          </button>
+        </div>
+        <p class="create__label">状态</p>
+        <div class="create__row">
+          <button
+            v-for="item in STATUS_ORDER"
+            :key="item.key"
+            type="button"
+            class="pill"
+            :class="{ 'pill--active': newTask.status === item.key }"
+            @click="newTask.status = item.key"
+          >
+            {{ item.label }}
+          </button>
+        </div>
+        <am-button type="primary" block :loading="creating" @click="submitCreate">创建</am-button>
+      </div>
+    </am-popup>
   </div>
 </template>
 
 <style scoped>
+.fab {
+  position: fixed;
+  right: 18px;
+  bottom: calc(24px + var(--safe-bottom));
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: none;
+  background: var(--am-color-primary);
+  color: #fff;
+  font-size: 26px;
+  line-height: 1;
+  box-shadow: 0 10px 24px -10px rgba(79, 70, 229, 0.9);
+  z-index: 30;
+}
+
+.create {
+  padding: 18px 16px calc(18px + var(--safe-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.create__title {
+  margin: 0;
+  font-size: 15px;
+}
+
+.create__label {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  color: var(--app-text-muted);
+}
+
+.create__row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pill {
+  border: 1px solid var(--app-border);
+  background: #fff;
+  border-radius: 999px;
+  padding: 5px 14px;
+  font-size: 12.5px;
+  color: var(--app-text-secondary);
+}
+
+.pill--active {
+  border-color: var(--am-color-primary);
+  color: var(--am-color-primary);
+  background: #eef2ff;
+}
+
 .bar {
   display: flex;
   align-items: center;

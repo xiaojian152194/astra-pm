@@ -17,6 +17,10 @@ const routes: RouteRecordRaw[] = [
   },
   { path: '/projects/:id', name: 'project', component: () => import('@/views/ProjectDetailView.vue') },
   { path: '/tasks/:id', name: 'task', component: () => import('@/views/TaskDetailView.vue') },
+  { path: '/my-tasks', name: 'my-tasks', component: () => import('@/views/MyTasksView.vue') },
+  { path: '/knowledge', name: 'knowledge', component: () => import('@/views/KnowledgeView.vue') },
+  { path: '/activities', name: 'activities', component: () => import('@/views/ActivitiesView.vue') },
+  { path: '/team', name: 'team', component: () => import('@/views/TeamView.vue') },
   { path: '/notifications', name: 'notifications', component: () => import('@/views/NotificationsView.vue') },
   { path: '/:pathMatch(.*)*', redirect: '/home' },
 ]

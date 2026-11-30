@@ -7,6 +7,8 @@ import type {
   MeRes,
   NotificationDto,
   PageResponse,
+  WorklogDto,
+  AttachmentDto,
   ProjectDetail,
   ProjectDto,
   TaskDetail,
@@ -93,6 +95,49 @@ export function listNotifications(params: { page?: number; size?: number } = {})
   })
 }
 
+/* ---------------- 动态 ---------------- */
+export interface ActivityDto {
+  id: number
+  type: string
+  summary: string
+  actorId?: number | null
+  projectId?: number | null
+  taskId?: number | null
+  createdAt: string
+}
+
+export function listActivities(params: { page?: number; size?: number } = {}) {
+  return http.get<PageResponse<ActivityDto>>('/activities', {
+    page: params.page ?? 0,
+    size: params.size ?? 30,
+  })
+}
+
+/* ---------------- 成员 ---------------- */
+export interface MemberDto {
+  userId: number
+  email: string
+  displayName: string
+  avatarColor?: string | null
+  title?: string | null
+  role: string
+  joinedAt: string
+}
+
+export function listMembers(workspaceId: number) {
+  return http.get<MemberDto[]>(`/workspaces/${workspaceId}/members`)
+}
+
+/* ---------------- 工时 / 附件 ---------------- */
+export function addWorklog(payload: { taskId: number; hours: number; workDate: string; note?: string }) {
+  return http.post<WorklogDto>('/worklogs', payload)
+}
+
+export function listTaskAttachments(taskId: number) {
+  return http.get<AttachmentDto[]>(`/tasks/${taskId}/attachments`)
+}
+
+/* ---------------- 通知 ---------------- */
 export function unreadCount() {
   return http.get<{ count: number }>('/notifications/unread-count')
 }

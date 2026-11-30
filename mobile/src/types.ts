@@ -127,11 +127,31 @@ export interface CommentDto {
   createdAt: string
 }
 
+export interface WorklogDto {
+  id: number
+  taskId: number
+  userId: number
+  userName?: string | null
+  hours: number
+  workDate: string
+  note?: string | null
+}
+
+export interface AttachmentDto {
+  id: number
+  filename: string
+  contentType?: string | null
+  size: number
+  url: string
+  createdAt: string
+}
+
 export interface TaskDetail {
   task: TaskDto
   children: TaskDto[]
   comments: CommentDto[]
-  worklogs: unknown[]
+  worklogs: WorklogDto[]
+  attachments: AttachmentDto[]
   activities: Array<{ id: number; type: string; summary: string; createdAt: string }>
 }
 

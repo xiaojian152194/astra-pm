@@ -40,6 +40,43 @@ async function changeStatus(status: TaskStatus): Promise<void> {
   }
 }
 
+const hours = ref('')
+const workDate = ref(dayjs().format('YYYY-MM-DD'))
+const note = ref('')
+const savingLog = ref(false)
+
+async function submitWorklog(): Promise<void> {
+  const value = Number(hours.value)
+  if (!Number.isFinite(value) || value <= 0) {
+    message.warning('请输入大于 0 的工时')
+    return
+  }
+  savingLog.value = true
+  try {
+    await api.addWorklog({
+      taskId: taskId.value,
+      hours: value,
+      workDate: workDate.value,
+      note: note.value.trim() || undefined,
+    })
+    message.success('工时已登记')
+    hours.value = ''
+    note.value = ''
+    await load()
+  } catch {
+    /* 拦截器已提示 */
+  } finally {
+    savingLog.value = false
+  }
+}
+
+function formatSize(size: number): string {
+  if (!size || size < 0) return '—'
+  if (size < 1024) return `${size} B`
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`
+  return `${(size / 1024 / 1024).toFixed(2)} MB`
+}
+
 async function submitComment(): Promise<void> {
   const content = comment.value.trim()
   if (!content) return
@@ -135,6 +172,47 @@ onMounted(load)
         <div class="comment-form">
           <am-input v-model:value="comment" placeholder="写评论…" />
           <am-button type="primary" size="small" :loading="sending" @click="submitComment">发送</am-button>
+        </div>
+      </section>
+
+      <section class="surface card">
+        <h2 class="section-title">工时 {{ detail.worklogs.length }}</h2>
+
+        <div v-if="detail.worklogs.length" class="stack">
+          <div v-for="log in detail.worklogs" :key="log.id" class="log">
+            <span class="log__hours">{{ log.hours }} h</span>
+            <span class="log__meta">{{ log.userName || '我' }} · {{ log.workDate }}</span>
+            <span v-if="log.note" class="log__note">{{ log.note }}</span>
+          </div>
+        </div>
+        <p v-else class="muted">还没有登记工时</p>
+
+        <div class="worklog-form">
+          <am-input v-model:value="hours" placeholder="工时，如 2.5" type="number" />
+          <am-input v-model:value="workDate" placeholder="YYYY-MM-DD" />
+          <am-button type="primary" size="small" :loading="savingLog" @click="submitWorklog">登记</am-button>
+        </div>
+        <am-input v-model:value="note" placeholder="备注（可选）" class="worklog-note" />
+      </section>
+
+      <section v-if="detail.attachments?.length" class="surface card">
+        <h2 class="section-title">附件 {{ detail.attachments.length }}</h2>
+        <div class="stack">
+          <div v-for="file in detail.attachments" :key="file.id" class="file">
+            <span class="file__name">{{ file.filename }}</span>
+            <span class="muted">{{ formatSize(file.size) }}</span>
+          </div>
+        </div>
+        <p class="muted">在 PC 端可下载附件</p>
+      </section>
+
+      <section v-if="detail.activities?.length" class="surface card">
+        <h2 class="section-title">动态 {{ detail.activities.length }}</h2>
+        <div class="stack">
+          <div v-for="item in detail.activities" :key="item.id" class="activity">
+            <span class="activity__summary">{{ item.summary }}</span>
+            <span class="muted">{{ dayjs(item.createdAt).format('MM-DD HH:mm') }}</span>
+          </div>
         </div>
       </section>
     </template>
@@ -254,6 +332,70 @@ onMounted(load)
   gap: 8px;
   align-items: center;
   margin-top: 12px;
+}
+
+.log {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.log__hours {
+  font-weight: 650;
+  color: var(--am-color-primary);
+}
+
+.log__meta {
+  color: var(--app-text-muted);
+  font-size: 11.5px;
+}
+
+.log__note {
+  margin-left: auto;
+  color: var(--app-text-secondary);
+  font-size: 11.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 45%;
+}
+
+.worklog-form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 12px;
+}
+
+.worklog-note {
+  margin-top: 8px;
+}
+
+.file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.file__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activity {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.activity__summary {
+  color: var(--app-text-secondary);
 }
 
 .task__key {
