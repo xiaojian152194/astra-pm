@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Astra PM</string>
+    <string name="title_activity_main">Astra PM</string>
+    <string name="package_name">com.inspur.astrapm</string>
+    <string name="custom_url_scheme">com.inspur.astrapm</string>
+</resources>

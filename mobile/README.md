@@ -1,0 +1,111 @@
+# Astra PM Mobile
+
+iOS / Android 客户端，与 PC 端共用同一套后端 API。
+
+## 技术选型
+
+| 层 | 选择 | 说明 |
+| --- | --- | --- |
+| UI | **@antdv-next/mobile 0.2.0** | 与 PC 的 antdv-next 同源，89 个组件，API 对齐（`v-model:open`、`items`、`options`、`message.success`），前缀 `a-` → `am-` |
+| 框架 | Vue 3.5 + TypeScript + Vite 6 | 与 PC 同栈，`api/`、`types`、Markdown 渲染可直接复用 |
+| 原生壳 | **Capacitor 8.6** | 一个 Web 工程产出 iOS + Android；相机/文件/推送/生物识别走官方插件 |
+| 路由 | vue-router（hash 模式） | 原生壳用 `file://` / 自定义 scheme 加载，hash 模式最稳 |
+| 状态 | Pinia | auth / workspace 两个 store |
+
+**为什么不用 Flutter**：Flutter 用 Dart 自绘，不渲染 DOM，`@antdv-next/mobile` 一行都用不上，等于 UI 全部重写。只有在"放弃 antdv-next、接受两套 UI 长期维护"时才值得选 Flutter。
+
+## 目录
+
+```
+mobile/
+├── android/            # npx cap add android 生成（Android Studio 打开）
+├── ios/                # npx cap add ios 生成（Xcode 打开，需 macOS）
+├── src/
+│   ├── api/            # http.ts（token/租户头）、sse.ts（AI 流式）、index.ts（全部接口）
+│   ├── layouts/        # TabLayout：首页 / 项目 / AI / 我的
+│   ├── stores/         # auth、workspace
+│   ├── utils/markdown.ts  # 与 PC 共用的轻量 Markdown 渲染
+│   └── views/          # Login / Home / Projects / ProjectDetail / TaskDetail / AiChat / Profile / Notifications
+├── capacitor.config.ts
+└── vite.config.ts
+```
+
+## 本地开发（浏览器）
+
+```bash
+cd mobile
+npm install
+npm run dev          # http://127.0.0.1:5174
+```
+
+`/api` 由 Vite 代理到 `http://127.0.0.1:8080`，和 PC 端一致。用浏览器开发者工具切到手机尺寸即可调试。
+
+## 真机调试（同一局域网）
+
+1. 电脑上 `npm run dev`，记下电脑内网 IP（如 `192.168.1.20`）；
+2. 手机浏览器直接访问 `http://192.168.1.20:5174` 就能用（最快，先验证功能）；
+3. 要调试原生壳：在 `capacitor.config.ts` 里加
+
+   ```ts
+   server: { url: 'http://192.168.1.20:5174', cleartext: true }
+   ```
+
+   然后 `npm run cap:android`（或 `cap:ios`），App 内就是热更新的 Vite 页面。
+
+## 打包
+
+### 生产构建
+
+```bash
+# 关键：原生壳没有同源 /api，必须指定后端绝对地址
+VITE_API_BASE_URL=https://pm.example.com/api npm run build
+npx cap sync
+```
+
+Windows PowerShell：
+
+```powershell
+$env:VITE_API_BASE_URL="https://pm.example.com/api"
+npm run build
+npx cap sync
+```
+
+### Android
+
+```bash
+npm run cap:android     # build + sync + 打开 Android Studio
+# 或命令行
+cd android && ./gradlew assembleDebug
+```
+
+需要 Android Studio（含 SDK 35+ / JDK 17）。**代理**要配在 `%USERPROFILE%\.gradle\gradle.properties`：
+
+```properties
+systemProp.http.proxyHost=127.0.0.1
+systemProp.http.proxyPort=7897
+systemProp.https.proxyHost=127.0.0.1
+systemProp.https.proxyPort=7897
+```
+
+### iOS（需要 macOS）
+
+```bash
+npm run cap:ios         # build + sync + 打开 Xcode
+```
+
+- 需要 macOS + Xcode 15+，Windows 上无法编译 iOS；
+- 没有 Mac 就用云构建（Codemagic / GitHub Actions 的 `macos-latest`）；
+- `pod install` 也要走代理：终端里 `export HTTP_PROXY=... HTTPS_PROXY=...`。
+
+## 上架注意
+
+- **App Store 4.2 条款**：纯 WebView 壳容易被拒。本项目已具备可用原生能力（安全区、状态栏、键盘、原生滚动），后续建议补 **推送（@capacitor/push-notifications）**、**相机/文件上传（@capacitor/camera）**、**生物识别登录**，让"原生价值"站得住。
+- Android 侧建议接入 **FCM 推送**与 **应用签名**（`android/app/build.gradle` 里配置 keystore，keystore 不要入库）。
+- 后端必须 HTTPS：iOS ATS 默认禁止明文 HTTP；开发期用 `cleartext` 只对调试包生效。
+
+## 已知限制（骨架阶段）
+
+- 页面覆盖：登录、首页（统计 + 我的待办）、项目列表、项目详情（列表/看板）、任务详情（状态流转 + 评论）、AI 对话（SSE 流式 + Markdown）、通知、我的（工作区切换）。
+- 暂未做：知识库文档管理、附件上传、甘特图（小屏价值低）、工时登记、离线缓存、推送。
+- 看板未做拖拽（移动端用"任务详情里改状态"更稳）；如需拖拽可接 `@antdv-next/mobile` 的 Draggable / SwipeAction。
+- `@antdv-next/mobile` 目前 0.2.0，版本很新，升级前先跑一遍 `npm run build` 与冒烟脚本。
