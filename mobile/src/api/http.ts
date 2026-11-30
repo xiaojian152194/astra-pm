@@ -62,6 +62,11 @@ instance.interceptors.response.use(
   (error) => {
     const status = error?.response?.status
     const backend = error?.response?.data?.message
+    const raw = error?.response?.data
+    // Vite 代理在目标不可达时返回 500 + 纯文本，这类错误最容易误判成业务异常
+    const proxyDown =
+      (status === 500 || status === 502 || status === 504) &&
+      (typeof raw === 'string' ? /proxy|ECONNREFUSED|ECONNRESET/i.test(raw) : !backend)
     if (status === 401) {
       localStorage.removeItem(TOKEN_KEY)
       message.error('登录已过期，请重新登录')
@@ -70,6 +75,8 @@ instance.interceptors.response.use(
       message.error(backend || '没有权限执行该操作')
     } else if (!error?.response) {
       message.error('无法连接后端服务，请检查网络或 API 地址')
+    } else if (proxyDown) {
+      message.error('后端连不上：本地后端没启动，或 VITE_PROXY_TARGET 指向的地址不可达')
     } else {
       message.error(backend || error.message || '请求失败')
     }

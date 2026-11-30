@@ -38,7 +38,19 @@ npm install
 npm run dev          # http://127.0.0.1:5174
 ```
 
-`/api` 由 Vite 代理到 `http://127.0.0.1:8080`，和 PC 端一致。用浏览器开发者工具切到手机尺寸即可调试。
+`/api` 由 Vite 代理到后端，目标地址由 `.env.local` 的 `VITE_PROXY_TARGET` 决定（默认 `http://127.0.0.1:8080`）：
+
+```bash
+# 连本地后端
+VITE_PROXY_TARGET=http://127.0.0.1:8080
+# 连线上后端
+VITE_PROXY_TARGET=http://117.73.22.90:8080
+```
+
+`npm run dev` 改完要重启才生效。`.env.local` 已在 `.gitignore` 里，不会提交。
+
+> 如果接口返回 500 且提示「后端连不上」，就是代理目标没起或地址不对 —— 不是接口坏了。
+> 浏览器开发者工具切到手机尺寸即可调试。
 
 ## 真机调试（同一局域网）
 

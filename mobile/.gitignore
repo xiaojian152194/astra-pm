@@ -19,3 +19,6 @@ ios/App/App.xcodeproj/xcuserdata/
 node_modules/
 dist/
 *.tsbuildinfo
+
+.env.local
+.env.*.local
