@@ -169,6 +169,72 @@ xcodebuild -exportArchive -archivePath build/App.xcarchive \
 
 Xcode 里也能改：TARGETS → General → Version / Build。上传 App Store Connect 时 **Build 号不能重复**。
 
+### 报错 `Missing package product 'preferences_CapacitorPreferences'` / `'status-bar_CapacitorStatusBar'`
+
+这是 **SPM 找不到本地插件包**，几乎都是 `node_modules` 不在或路径断了，不是代码问题。
+
+`ios/App/CapApp-SPM/Package.swift` 里是用**相对路径**引用插件的：
+
+```swift
+.package(name: "CapacitorPreferences", path: "../../../node_modules/@capacitor/preferences")
+```
+
+也就是要求 `mobile/node_modules/@capacitor/preferences/` 真实存在（该目录里必须有 `Package.swift`）。
+
+按顺序试，90% 在第一步就解决：
+
+```bash
+cd mobile
+
+# 1) 重装依赖（关键：Windows 的 node_modules 不能拷过来，也不能用 pnpm/yarn）
+rm -rf node_modules package-lock.json.bak
+npm ci
+
+# 2) 确认插件包里确实有 SPM 清单
+ls node_modules/@capacitor/preferences/Package.swift
+ls node_modules/@capacitor/status-bar/Package.swift
+
+# 3) 重新生成 iOS 工程（会重写 Package.swift 和 xcodeproj 的包引用）
+npx cap sync ios
+
+# 4) 命令行先验证依赖能解析（不用开 Xcode）
+cd ios/App/CapApp-SPM && swift package resolve && cd -
+```
+
+然后在 Xcode 里：
+
+1. **File → Packages → Reset Package Caches**
+2. **Product → Clean Build Folder**（⇧⌘K）
+3. 关掉 Xcode，删掉缓存再开：
+   ```bash
+   rm -rf ~/Library/Developer/Xcode/DerivedData/App-*
+   open ios/App/App.xcodeproj
+   ```
+4. 等右上角依赖解析完成（进度条走完）再 ⌘R
+
+**仍然不行就换 CocoaPods**（Capacitor 8 默认 SPM，但支持切回）：
+
+```bash
+brew install cocoapods
+cd mobile
+npx cap sync ios --packagemanager CocoaPods   # 会写入 ios.packageManager 配置
+npx cap open ios                              # 这次打开的是 App.xcworkspace
+```
+
+注意两点：
+
+- 切到 CocoaPods 后**必须用 `App.xcworkspace` 打开**，用 `.xcodeproj` 会缺 Pods；
+- `codemagic.yaml` 里的 iOS workflow 用的是 SPM（`--project App.xcodeproj`），如果本地切了 CocoaPods，记得把 `--project` 改成 `--workspace`，或者本地改回来保持两边一致。
+
+### 其它常见原因（同样表现为缺 product）
+
+| 原因 | 处理 |
+| --- | --- |
+| 用了 pnpm / yarn | pnpm 的 `node_modules` 是符号链接，SPM 解析失败；本项目统一用 **npm** |
+| 只拷了 `mobile/ios` 到别处 | 相对路径 `../../../node_modules` 断了，保持 `mobile/` 目录结构完整 |
+| 升级过插件版本 | 重新 `npm ci && npx cap sync ios`，并 Reset Package Caches |
+| Xcode 版本太老 | 需要 Xcode 16+（`swift-tools-version: 5.9` + Capacitor 8 要求 iOS 15+） |
+
 ## 7. 常见报错
 
 | 现象 | 原因与处理 |
