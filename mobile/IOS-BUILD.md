@@ -2,6 +2,60 @@
 
 你的 MacBook Pro 完全够用：**iOS 的编译、签名、上传 TestFlight 都只能在 macOS 上做**，所以这是最直接的路径。
 
+## 零成本测试（不买 Apple 开发者账号）
+
+`$99/年` 只在**上架 App Store、TestFlight 分发给别人、需要推送**时才必须。只想自己验证功能，有三条免费路径：
+
+### 方案 A：iOS 模拟器（0 元，最省事）
+
+```bash
+cd mobile
+./scripts/build-ios.sh http://117.73.22.90:8080/api
+# 或者手动：VITE_API_BASE_URL=... npm run build && npx cap sync ios && npx cap open ios
+```
+
+Xcode 顶部设备选 `iPhone 16`（或任意模拟器）→ **⌘R**。模拟器直接用 Mac 的网络，能连 `117.73.22.90:8080`。
+
+- ✅ 不需要任何账号、不花钱、不用数据线
+- ⚠️ 摸不到真实手感，安全区、键盘遮挡、惯性滚动只能近似
+- ⚠️ 没有相机/推送（本项目暂未用到）
+
+### 方案 B：PWA 添加到主屏幕（0 元，体验最接近 App）
+
+仓库里已经加好了 PWA 支持（`public/manifest.webmanifest` + 图标），构建产物带 `display: standalone`。
+
+```bash
+# 服务器上（或任意能访问的静态目录）
+sudo mkdir -p /usr/share/nginx/html/mobile
+sudo cp -r mobile/dist/* /usr/share/nginx/html/mobile/
+```
+
+手机 **Safari** 打开 `http://117.73.22.90:8080/mobile/` → 点底部「分享」→ **添加到主屏幕**。
+
+- ✅ 全屏运行、无地址栏、有图标启动画面；不过期、不用 Xcode、不花钱
+- ✅ 改了前端只要重新传 dist，手机下拉刷新就是最新版
+- ⚠️ 不能上架、不能给别人安装；iOS 16.4+ 才支持 Web Push
+
+### 方案 C：免费 Apple ID 装真机（0 元，7 天过期）
+
+Xcode → Settings → Accounts → 加一个**普通 Apple ID**（不付费也行），
+然后 TARGETS → App → Signing & Capabilities → Team 选 `你的名字 (Personal Team)`，
+Bundle Identifier 改成唯一的（如 `com.yourname.astrapm`），连上 iPhone → **⌘R**。
+
+- ✅ 真机、真触摸、真安全区
+- ⚠️ **7 天后应用过期**，重新 ⌘R 一次即可
+- ⚠️ 同时最多 3 个自签 App；不能 TestFlight、不能推送、不能给别人装
+
+### 什么时候才值得花 $99
+
+| 需求 | 是否必须付费 |
+| --- | --- |
+| 自己手机上试功能 | ❌ 方案 A/B/C 都行 |
+| 发给同事/领导安装 | ✅ TestFlight 或 Ad Hoc 都需要 |
+| 上架 App Store | ✅ 必须 |
+| 接入推送（APNs） | ✅ 必须 |
+| 7 天不想重装 | ✅ 付费证书 1 年 |
+
 ## 0. 一次性准备（约 20 分钟）
 
 ```bash
