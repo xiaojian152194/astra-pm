@@ -1,0 +1,172 @@
+# Codemagic CI/CD 配置
+# 文档：https://docs.codemagic.io/yaml/yaml-getting-started/
+#
+# 仓库里只有这一份配置，Codemagic 会读它来决定「怎么构建」。
+# 需要的密钥都不进仓库，全部走 Codemagic 的环境变量 / 集成。
+workflows:
+  # ------------------------------------------------------------------
+  # 1) Android 调试包：不需要任何签名密钥，连上仓库就能跑
+  # ------------------------------------------------------------------
+  android-debug:
+    name: Android · debug APK
+    instance_type: linux_x2
+    max_build_duration: 60
+    environment:
+      node: 22
+      java: 21
+      vars:
+        # 打包进前端的后端地址（原生壳里必须绝对地址）
+        VITE_API_BASE_URL: "http://117.73.22.90:8080/api"
+    cache:
+      cache_paths:
+        - $HOME/.npm
+        - $HOME/.gradle/caches
+        - $HOME/.gradle/wrapper
+    scripts:
+      - name: 安装前端依赖
+        script: |
+          cd mobile
+          npm ci
+      - name: 构建 Web 产物
+        script: |
+          cd mobile
+          npm run build
+      - name: 同步到 Android 工程
+        script: |
+          cd mobile
+          npx cap sync android
+      - name: 构建 debug APK
+        script: |
+          cd mobile/android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+    artifacts:
+      - mobile/android/app/build/outputs/apk/debug/*.apk
+
+  # ------------------------------------------------------------------
+  # 2) Android 正式包（APK + AAB）：需要 keystore
+  #    在 Codemagic → Environment variables 建一个组 `android_keystore`，填：
+  #      CM_KEYSTORE        = keystore 的 base64（或直接在 UI 上传 .jks）
+  #      CM_KEYSTORE_PASSWORD
+  #      CM_KEY_ALIAS
+  #      CM_KEY_PASSWORD
+  # ------------------------------------------------------------------
+  android-release:
+    name: Android · release (APK + AAB)
+    instance_type: linux_x2
+    max_build_duration: 60
+    environment:
+      node: 22
+      java: 21
+      android_signing:
+        - android_keystore
+      vars:
+        VITE_API_BASE_URL: "https://pm.example.com/api" # TODO 换成你的 HTTPS 域名
+    cache:
+      cache_paths:
+        - $HOME/.npm
+        - $HOME/.gradle/caches
+        - $HOME/.gradle/wrapper
+    scripts:
+      - name: 安装前端依赖
+        script: |
+          cd mobile
+          npm ci
+      - name: 构建 Web 产物
+        script: |
+          cd mobile
+          npm run build
+      - name: 同步到 Android 工程
+        script: |
+          cd mobile
+          npx cap sync android
+      - name: 写入签名配置
+        script: |
+          cd mobile/android
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+            "$CM_KEYSTORE_PATH" "$CM_KEYSTORE_PASSWORD" "$CM_KEY_ALIAS" "$CM_KEY_PASSWORD" > key.properties
+      - name: 构建 release APK + AAB
+        script: |
+          cd mobile/android
+          chmod +x gradlew
+          ./gradlew assembleRelease bundleRelease --no-daemon
+    artifacts:
+      - mobile/android/app/build/outputs/apk/release/*.apk
+      - mobile/android/app/build/outputs/bundle/release/*.aab
+
+  # ------------------------------------------------------------------
+  # 3) iOS：上传 TestFlight
+  #    需要 Codemagic 里配置 App Store Connect 集成（API Key），
+  #    并在 Code signing identities 里托管证书与描述文件。
+  #    integrations.app_store_connect 的名字要和 UI 里建的一致。
+  # ------------------------------------------------------------------
+  ios-testflight:
+    name: iOS · TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+    integrations:
+      app_store_connect: AstraPM_ASC
+    environment:
+      node: 22
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.inspur.astrapm
+      vars:
+        VITE_API_BASE_URL: "https://pm.example.com/api" # TODO 换成你的 HTTPS 域名
+        BUNDLE_ID: com.inspur.astrapm
+    cache:
+      cache_paths:
+        - $HOME/.npm
+    scripts:
+      - name: 安装前端依赖
+        script: |
+          cd mobile
+          npm ci
+      - name: 构建 Web 产物
+        script: |
+          cd mobile
+          npm run build
+      - name: 同步到 iOS 工程
+        script: |
+          cd mobile
+          npx cap sync ios
+      - name: 设置构建号
+        script: |
+          cd mobile/ios/App
+          agvtool new-version -all $BUILD_NUMBER
+      - name: 安装描述文件
+        script: |
+          cd mobile/ios/App
+          xcode-project use-profiles
+      - name: 打包 ipa
+        script: |
+          cd mobile/ios/App
+          xcode-project build-ipa --project App.xcodeproj --scheme App
+    artifacts:
+      - mobile/ios/App/build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+
+  # ------------------------------------------------------------------
+  # 4) 只出 Web 产物：用于把 dist 丢到服务器 /mobile/ 目录
+  # ------------------------------------------------------------------
+  web-dist:
+    name: Web · dist（可选）
+    instance_type: linux_x2
+    max_build_duration: 30
+    environment:
+      node: 22
+      vars:
+        VITE_API_BASE_URL: "http://117.73.22.90:8080/api"
+    scripts:
+      - name: 构建
+        script: |
+          cd mobile
+          npm ci
+          npm run build
+    artifacts:
+      - mobile/dist/**/*
