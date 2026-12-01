@@ -139,6 +139,78 @@ npm run cap:ios         # build + sync + 打开 Xcode
 - 没有 Mac 就用云构建（Codemagic / GitHub Actions 的 `macos-latest`）；
 - `pod install` 也要走代理：终端里 `export HTTP_PROXY=... HTTPS_PROXY=...`。
 
+## Android 打包（已验证）
+
+本项目已在 Windows 上用命令行工具链打出 debug APK，产物：`releases/astra-pm-0.1.0-debug.apk`（约 4.3 MB，包名 `com.inspur.astrapm`）。
+
+### 环境要求
+
+| 组件 | 版本 | 说明 |
+| --- | --- | --- |
+| JDK | **21 及以上** | Capacitor 8 的 `sourceCompatibility = 21`，JDK 17 会报“无效的源发行版：21”（实测踩过） |
+| Android SDK | platform 36 / build-tools 36.0.0 | `compileSdk 36`，`minSdk 24` |
+| Gradle | 8.14.3 | 由 `gradlew` 自动下载；下载慢可预置到 `~/.gradle/wrapper/dists` |
+
+```powershell
+# 一次性的 SDK 安装（已在本机做过，换机器照抄）
+sdkmanager --licenses
+sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+```
+
+`mobile/android/local.properties` 里指定 SDK 路径（该文件不入库）：
+
+```properties
+sdk.dir=D\:\\develop\\tools\\android-sdk
+```
+
+### 构建
+
+```powershell
+$env:JAVA_HOME="D:\develop\tools\Java\jdk-24.0.1"   # 21+
+$env:ANDROID_HOME="D:\develop\tools\android-sdk"
+cd mobile\android
+.\gradlew.bat assembleDebug
+# 产物：app\build\outputs\apk\debug\app-debug.apk
+```
+
+下载依赖需要代理时，写进 `~/.gradle/gradle.properties`（`HTTP_PROXY` 环境变量对 Gradle 无效）：
+
+```properties
+systemProp.http.proxyHost=127.0.0.1
+systemProp.http.proxyPort=7897
+systemProp.https.proxyHost=127.0.0.1
+systemProp.https.proxyPort=7897
+```
+
+### 安装到手机
+
+```bash
+# USB 连手机（开启开发者模式 + USB 调试）
+adb install -r releases/astra-pm-0.1.0-debug.apk
+
+# 或者把 apk 传到手机，用文件管理器点击安装（需允许“安装未知来源应用”）
+```
+
+App 内已允许明文 HTTP（`usesCleartextTraffic="true"`），可直接连 `http://117.73.22.90:8080/api`。
+
+### 发正式版
+
+```powershell
+# 1) 生成签名密钥（只做一次，keystore 千万别入库）
+keytool -genkeypair -v -keystore astra-release.jks -alias astra -keyalg RSA -keysize 2048 -validity 10000
+
+# 2) android/key.properties
+storeFile=../../astra-release.jks
+storePassword=***
+keyAlias=astra
+keyPassword=***
+
+# 3) 在 app/build.gradle 里配置 signingConfigs 后
+.\gradlew.bat assembleRelease
+```
+
+正式包上架前记得：把 `VITE_API_BASE_URL` 换成 HTTPS 域名，并删掉 `usesCleartextTraffic` 与 iOS 的 ATS 例外。
+
 ## 上架注意
 
 - **App Store 4.2 条款**：纯 WebView 壳容易被拒。本项目已具备可用原生能力（安全区、状态栏、键盘、原生滚动），后续建议补 **推送（@capacitor/push-notifications）**、**相机/文件上传（@capacitor/camera）**、**生物识别登录**，让"原生价值"站得住。
