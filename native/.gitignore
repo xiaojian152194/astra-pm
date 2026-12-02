@@ -1,0 +1,16 @@
+# 构建产物
+build/
+.gradle/
+*.iml
+.idea/
+local.properties
+.kotlin/
+
+# iOS
+iosApp/*.xcodeproj/
+iosApp/AstraPM.xcodeproj/
+iosApp/build/
+iosApp/DerivedData/
+xcuserdata/
+*.xcworkspace/xcuserdata/
+.DS_Store
