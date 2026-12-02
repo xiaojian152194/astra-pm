@@ -4,6 +4,8 @@ backend/data/
 *.class
 *.jar
 !backend/.mvn/wrapper/maven-wrapper.jar
+# Gradle wrapper 的 jar 是构建必需文件，必须入库（否则 clone 后 ./gradlew 报 Unable to access jarfile）
+!**/gradle/wrapper/gradle-wrapper.jar
 
 # ---- Node ----
 frontend/node_modules/
