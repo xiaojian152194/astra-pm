@@ -31,21 +31,25 @@ targets:
         script: |
           set -e
           echo "=== AstraPM: 编译 Kotlin 共享框架 ==="
-          cd "$SRCROOT/.."
+          echo "SRCROOT=$SRCROOT"
+          cd "${SRCROOT:?SRCROOT 未设置，说明脚本没在 Xcode 构建阶段里运行}/.."
+          echo "工作目录=$(pwd)"
 
           # Xcode 的 shell 里通常没有 JAVA_HOME，这里自动找 JDK 17+
           if [ -z "${JAVA_HOME:-}" ] && [ -x /usr/libexec/java_home ]; then
             export JAVA_HOME="$(/usr/libexec/java_home -v 17 2>/dev/null || /usr/libexec/java_home 2>/dev/null || true)"
           fi
           if [ -z "${JAVA_HOME:-}" ] || [ ! -x "$JAVA_HOME/bin/java" ]; then
-            echo "error: 找不到 JDK。请安装 JDK 17+（brew install --cask temurin@21），"
-            echo "       或用 sudo xcode-select 检查环境，然后重试。"
+            echo "error: 找不到 JDK，请执行 brew install --cask temurin@21 后重试"
             exit 1
           fi
           echo "JAVA_HOME=$JAVA_HOME"
-          "$JAVA_HOME/bin/java" -version 2>&1 | head -n 1
 
-          # 仓库从 Windows 传过来时 gradlew 可能丢了可执行位
-          chmod +x gradlew || true
+          if [ ! -f gradlew ]; then
+            echo "error: 当前目录没有 gradlew，SRCROOT 可能不是 native/iosApp"
+            exit 1
+          fi
 
-          ./gradlew :shared:embedAndSignAppleFrameworkForXcode --no-daemon
+          # 用 sh 调用，完全不依赖 gradlew 的可执行位（Windows 传来的仓库常丢 +x）
+          chmod +x gradlew 2>/dev/null || true
+          sh ./gradlew :shared:embedAndSignAppleFrameworkForXcode --no-daemon
