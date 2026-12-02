@@ -8,6 +8,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.9"
+    # Kotlin 的 Gradle 脚本需要读写工程目录，Xcode 15+ 默认开启沙箱会直接拒绝
     ENABLE_USER_SCRIPT_SANDBOXING: "NO"
 
 targets:
@@ -24,11 +25,27 @@ targets:
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: ""
         TARGETED_DEVICE_FAMILY: "1"
-        # Compose 渲染需要 Metal
-        OTHER_LDFLAGS: "-lsqlite3"
     preBuildScripts:
       - name: Compile Kotlin Framework
         basedOnDependencyAnalysis: false
         script: |
+          set -e
+          echo "=== AstraPM: 编译 Kotlin 共享框架 ==="
           cd "$SRCROOT/.."
-          ./gradlew :shared:embedAndSignAppleFrameworkForXcode
+
+          # Xcode 的 shell 里通常没有 JAVA_HOME，这里自动找 JDK 17+
+          if [ -z "${JAVA_HOME:-}" ] && [ -x /usr/libexec/java_home ]; then
+            export JAVA_HOME="$(/usr/libexec/java_home -v 17 2>/dev/null || /usr/libexec/java_home 2>/dev/null || true)"
+          fi
+          if [ -z "${JAVA_HOME:-}" ] || [ ! -x "$JAVA_HOME/bin/java" ]; then
+            echo "error: 找不到 JDK。请安装 JDK 17+（brew install --cask temurin@21），"
+            echo "       或用 sudo xcode-select 检查环境，然后重试。"
+            exit 1
+          fi
+          echo "JAVA_HOME=$JAVA_HOME"
+          "$JAVA_HOME/bin/java" -version 2>&1 | head -n 1
+
+          # 仓库从 Windows 传过来时 gradlew 可能丢了可执行位
+          chmod +x gradlew || true
+
+          ./gradlew :shared:embedAndSignAppleFrameworkForXcode --no-daemon
